@@ -1,0 +1,221 @@
+import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../services/api_client.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+
+/// Servis kategorileri (backend'de arama kelimesine çevrilir).
+const serviceCategories = {
+  'genel': 'Tüm servisler',
+  'motor': 'Motor',
+  'dpf': 'DPF / dizel',
+  'dizel': 'Dizel',
+  'turbo': 'Turbo',
+  'elektrik': 'Oto elektrik',
+  'sanziman': 'Şanzıman',
+  'sogutma': 'Radyatör / soğutma',
+  'egzoz': 'Egzoz',
+  'yakit': 'Enjektör / yakıt',
+};
+
+class ServicesScreen extends StatefulWidget {
+  final String category;
+  final bool standalone; // ayrı sayfa olarak mı açıldı (geri butonu için)
+  final String? reason; // örn. "P2002"
+  const ServicesScreen({super.key, this.category = 'genel', this.standalone = false, this.reason});
+
+  @override
+  State<ServicesScreen> createState() => _ServicesScreenState();
+}
+
+class _ServicesScreenState extends State<ServicesScreen> {
+  late String _category = serviceCategories.containsKey(widget.category) ? widget.category : 'genel';
+  bool _openOnly = false;
+  bool _loading = false;
+  String? _error;
+  List<ServicePlace> _places = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final pos = await _position();
+      final places = await ApiClient.instance.nearbyServices(pos.latitude, pos.longitude, category: _category);
+      if (mounted) setState(() => _places = places);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<Position> _position() async {
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      throw ApiException('Konum servisi kapalı. Yakındaki servisleri bulmak için konumu açın.');
+    }
+    var perm = await Geolocator.checkPermission();
+    if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
+    if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
+      throw ApiException('Konum izni verilmedi. Ayarlardan izin verebilirsiniz.');
+    }
+    return Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium),
+    );
+  }
+
+  Future<void> _open(Uri uri) async {
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication) && mounted) {
+      showSnack(context, 'Açılamadı.');
+    }
+  }
+
+  /// "0212 555 11 22" → "902125551122" (WhatsApp için uluslararası biçim)
+  static String _waNumber(String phone) {
+    var d = phone.replaceAll(RegExp(r'\D'), '');
+    if (d.startsWith('00')) d = d.substring(2);
+    if (d.startsWith('0')) d = '90${d.substring(1)}';
+    if (d.length == 10) d = '90$d';
+    return d;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = _openOnly ? _places.where((p) => p.openNow == true).toList() : _places;
+    final body = RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        children: [
+          if (!widget.standalone)
+            const Text('Yakın servisler', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+          if (widget.reason != null) ...[
+            const SizedBox(height: 4),
+            Text('${widget.reason} için uygun servisler önce',
+                style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+          ],
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 40,
+            child: ListView(scrollDirection: Axis.horizontal, children: [
+              FilterChip(
+                label: const Text('Şu an açık'),
+                selected: _openOnly,
+                onSelected: (v) => setState(() => _openOnly = v),
+              ),
+              const SizedBox(width: 8),
+              for (final e in serviceCategories.entries) ...[
+                ChoiceChip(
+                  label: Text(e.value),
+                  selected: _category == e.key,
+                  onSelected: (_) {
+                    setState(() => _category = e.key);
+                    _load();
+                  },
+                ),
+                const SizedBox(width: 8),
+              ],
+            ]),
+          ),
+          const SizedBox(height: 16),
+          if (_loading)
+            const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
+          else if (_error != null)
+            Panel(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(_error!),
+                const SizedBox(height: 10),
+                OutlinedButton(onPressed: _load, child: const Text('Tekrar dene')),
+              ]),
+            )
+          else if (list.isEmpty)
+            const Panel(child: Text('Bu çevrede uygun servis bulunamadı.'))
+          else
+            for (var i = 0; i < list.length; i++) _placeTile(list[i], recommended: i == 0),
+        ],
+      ),
+    );
+
+    if (!widget.standalone) return body;
+    return Scaffold(appBar: AppBar(title: const Text('Yakın servisler')), body: SafeArea(child: body));
+  }
+
+  Widget _placeTile(ServicePlace p, {required bool recommended}) {
+    final status = [
+      '${p.distanceKm.toStringAsFixed(1).replaceAll('.', ',')} km',
+      if (p.openNow == true) 'Açık',
+      if (p.openNow == false) 'Kapalı',
+      if (p.rating != null) '★ ${p.rating!.toStringAsFixed(1)}',
+    ].join(' · ');
+    final route = p.mapsUrl != null
+        ? Uri.parse(p.mapsUrl!)
+        : Uri.parse('https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}');
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Panel(
+        borderColor: recommended ? const Color(0xFF2F5A40) : null,
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(p.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 3),
+                Text(status, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+                if (p.address.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(p.address, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                ],
+              ]),
+            ),
+            if (recommended)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(color: AppColors.accentBg, borderRadius: BorderRadius.circular(999)),
+                child: const Text('EN YAKIN',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.accent)),
+              ),
+          ]),
+          const SizedBox(height: 12),
+          Row(children: [
+            if (p.phone != null) ...[
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+                  onPressed: () => _open(Uri(scheme: 'tel', path: p.phone!.replaceAll(' ', ''))),
+                  child: const Text('Ara'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+                  onPressed: () => _open(Uri.parse('https://wa.me/${_waNumber(p.phone!)}')),
+                  child: const Text('WhatsApp'),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Expanded(
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+                onPressed: () => _open(route),
+                child: const Text('Yol tarifi'),
+              ),
+            ),
+          ]),
+        ]),
+      ),
+    );
+  }
+}

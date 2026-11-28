@@ -1,0 +1,96 @@
+# Her push'ta Android APK, web ve (imzasız) iOS derlemesi üretir.
+# Sonuçlar: GitHub › Actions › ilgili çalışma › "Artifacts" bölümünden indirilir.
+#
+# Backend adresi için: Settings › Secrets and variables › Actions › Variables
+#   API_BASE_URL  (örn. https://api.senin-alanin.com)
+#   SHOP_URL, WHATSAPP_ORDER  (isteğe bağlı)
+name: Derleme
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  DEFINES: >-
+    --dart-define=API_BASE_URL=${{ vars.API_BASE_URL || 'http://localhost:8787' }}
+    --dart-define=SHOP_URL=${{ vars.SHOP_URL || 'https://ornek-magaza.com/adaptor' }}
+    --dart-define=WHATSAPP_ORDER=${{ vars.WHATSAPP_ORDER || '' }}
+
+jobs:
+  backend:
+    name: Backend testleri
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+
+  android-web:
+    name: Android APK + Web
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Platform klasörlerini üret
+        run: flutter create --platforms=android,ios,web --org com.aracteshis --project-name arac_teshis .
+      - name: İzinleri ekle
+        run: python3 tool/patch_platforms.py
+      - run: flutter pub get
+      - name: Testler
+        run: flutter test
+      - name: APK derle
+        run: flutter build apk --release $DEFINES
+      - name: Web derle
+        run: flutter build web --release $DEFINES
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arac-teshis-android-apk
+          path: app/build/app/outputs/flutter-apk/app-release.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arac-teshis-web
+          path: app/build/web
+
+  ios:
+    name: iOS (imzasız)
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter create --platforms=android,ios,web --org com.aracteshis --project-name arac_teshis .
+      - run: python3 tool/patch_platforms.py
+      - run: flutter pub get
+      - name: iOS derle (imzasız)
+        run: flutter build ios --release --no-codesign $DEFINES
+      - name: Paketle
+        run: |
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qr arac-teshis-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arac-teshis-ios-unsigned
+          path: app/arac-teshis-unsigned.ipa

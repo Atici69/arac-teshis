@@ -1,0 +1,30 @@
+name: arac_teshis
+description: Telefonla araç arıza tespiti, adaptörsüz teşhis ve yakın servis yönlendirme.
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # BLE (Bluetooth Low Energy) ile ELM327 adaptöre bağlanmak için (Android + iOS)
+  flutter_blue_plus: ^1.35.5
+  # Fotoğraf çekme / galeriden seçme (mobil + web)
+  image_picker: ^1.1.2
+  # Konum (yakın servisler)
+  geolocator: ^13.0.1
+  # Arama, WhatsApp, harita, mağaza linkleri
+  url_launcher: ^6.3.0
+  # Backend çağrıları
+  http: ^1.2.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
