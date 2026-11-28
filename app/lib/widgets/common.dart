@@ -121,7 +121,8 @@ class StatTile extends StatelessWidget {
 /// "Bu bir ön teşhistir" uyarısı.
 class DisclaimerText extends StatelessWidget {
   final String text;
-  const DisclaimerText([this.text = 'Bu bir ön teşhistir. Kesin sonuç için servis kontrolü gerekir.'], {super.key});
+  // Dart'ta isteğe bağlı konumsal ve adlandırılmış parametreler birlikte olamaz; key bu yüzden yok.
+  const DisclaimerText([this.text = 'Bu bir ön teşhistir. Kesin sonuç için servis kontrolü gerekir.']);
 
   @override
   Widget build(BuildContext context) =>
