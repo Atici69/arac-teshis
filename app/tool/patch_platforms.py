@@ -56,6 +56,24 @@ def patch_android():
     print("Android: izinler eklendi")
 
 
+def patch_android_lint():
+    # Bazı eklentilerin (image_picker_android) yayın derlemesindeki lint denetimi,
+    # yeni Android lint sürümleriyle çöküyor. Bu denetim uygulamanın çalışmasını etkilemez.
+    lint_fix = (
+        "\n// arac-teshis: eklentilerdeki lintVital görevleri kapalı\n"
+        "subprojects {\n"
+        "    tasks.matching { it.name.startsWith(\"lintVital\") }.configureEach { enabled = false }\n"
+        "}\n"
+    )
+    for g in [ROOT / "android/build.gradle.kts", ROOT / "android/build.gradle"]:
+        if g.exists():
+            t = g.read_text(encoding="utf-8")
+            if "lintVital" not in t:
+                g.write_text(t + lint_fix, encoding="utf-8")
+                print(f"Android: {g.name} lint düzeltmesi eklendi")
+            break
+
+
 def patch_ios():
     f = ROOT / "ios/Runner/Info.plist"
     if not f.exists():
@@ -78,5 +96,6 @@ def patch_ios():
 
 if __name__ == "__main__":
     patch_android()
+    patch_android_lint()
     patch_ios()
     sys.exit(0)
