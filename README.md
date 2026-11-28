@@ -82,7 +82,7 @@ node server.js
 Uç noktalar (hepsi `POST`, JSON): `/api/analyze-photo`, `/api/analyze-symptom`,
 `/api/explain-code`, `/api/services`, ayrıca `GET /health`.
 
-Yayına almak için herhangi bir Node barındırma yeterli (Render, Railway, Fly.io, kendi VPS'in).
+Yayına alma adımları (Render, Railway, kendi sunucun): **[YAYINA-ALMA.md](YAYINA-ALMA.md)**
 
 ## 2. Flutter uygulamasını kur
 

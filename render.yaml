@@ -1,0 +1,24 @@
+# Render "Blueprint" dosyası — dashboard.render.com › New › Blueprint › bu depoyu seç.
+# Anahtarlar (sync: false) kurulum sırasında Render tarafından sorulur; depoya yazılmaz.
+services:
+  - type: web
+    name: arac-teshis-api
+    runtime: node
+    rootDir: backend
+    plan: free            # ücretsiz plan 15 dk boşta kalınca uyur; ilk istek ~1 dk sürebilir
+    region: frankfurt     # Türkiye'ye en yakın bölge
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: GOOGLE_MAPS_API_KEY
+        sync: false
+      - key: ALLOWED_ORIGIN
+        value: "*"
+      - key: RATE_LIMIT
+        value: "30"

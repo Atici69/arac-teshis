@@ -1,0 +1,96 @@
+# Backend'i yayına alma
+
+Uygulamanın fotoğraf analizi, belirti teşhisi, bilinmeyen kod açıklaması ve yakın servis listesi
+backend üzerinden çalışır. Adaptörle tarama backend olmadan da çalışır.
+
+Toplam süre: yaklaşık 20 dakika. Gerekenler:
+
+| Ne | Nereden | Ücret |
+|---|---|---|
+| Anthropic API anahtarı | console.anthropic.com | Kullandıkça öde |
+| Google Maps API anahtarı | console.cloud.google.com | Aylık ücretsiz kota var |
+| Render hesabı | render.com (GitHub ile giriş) | Ücretsiz plan yeterli |
+
+---
+
+## 1. Anthropic API anahtarı
+
+1. **console.anthropic.com** → hesap aç.
+2. **Billing** → kredi yükle, ardından **Limits** bölümünden aylık harcama sınırı koy
+   (başlangıç için düşük bir sınır yeterli).
+3. **API Keys** → **Create Key** → adı `arac-teshis` → anahtarı kopyala (`sk-ant-...`).
+   Anahtar bir daha gösterilmez, güvenli bir yere kaydet.
+
+## 2. Google Maps API anahtarı
+
+1. **console.cloud.google.com** → yeni proje: `arac-teshis`.
+2. **APIs & Services › Library** → **Places API (New)** → **Enable**.
+   (Eski "Places API" değil, adında **New** olan.)
+3. Faturalandırma hesabı bağla (Google ücretsiz kota tanır, kart yine de istenir).
+4. **APIs & Services › Credentials › Create credentials › API key**.
+5. Anahtarı düzenle → **API restrictions › Restrict key** → yalnızca **Places API (New)** seç → kaydet.
+6. **Billing › Budgets & alerts** → bütçe uyarısı ekle.
+
+## 3. Render'a kur
+
+1. **render.com** → **GitHub ile giriş yap** → `Atici69/arac-teshis` deposuna erişim ver.
+2. **New › Blueprint** → `arac-teshis` deposunu seç. Render, depodaki `render.yaml`
+   dosyasını okuyup `arac-teshis-api` servisini hazırlar.
+3. Sorulan iki alana anahtarları yapıştır:
+   - `ANTHROPIC_API_KEY` → 1. adımdaki anahtar
+   - `GOOGLE_MAPS_API_KEY` → 2. adımdaki anahtar
+4. **Apply** → kurulum 2–3 dakika sürer.
+5. Servis adresi şuna benzer: `https://arac-teshis-api.onrender.com`
+   Tarayıcıda `https://arac-teshis-api.onrender.com/health` aç → `{"ok":true,"mock":false}` görmelisin.
+
+> Ücretsiz planda servis 15 dakika boşta kalınca uyur; uyandıktan sonraki ilk istek
+> yaklaşık 1 dakika sürer. Kullanıcıya açmadan önce ücretli plana (Starter) geçmen önerilir.
+
+## 4. Uygulamayı backend'e bağla
+
+1. GitHub'da depo → **Settings › Secrets and variables › Actions › Variables** →
+   **New repository variable**:
+   - Ad: `API_BASE_URL`
+   - Değer: `https://arac-teshis-api.onrender.com` (sondaki `/` olmadan)
+2. İsteğe bağlı aynı yerden: `SHOP_URL` (adaptör satış sayfan), `WHATSAPP_ORDER`
+   (sipariş numaran, `905xxxxxxxxx` biçiminde).
+3. **Actions › Derleme › Run workflow** → yeni APK birkaç dakikada hazır olur.
+
+## 5. Web sürümü için güvenlik (sonra)
+
+Web sürümünü kendi alan adında yayına aldığında Render'da `ALLOWED_ORIGIN` değerini
+`*` yerine o adresle değiştir (örn. `https://arac-teshis.com`). Böylece başka siteler
+backend'ini senin adına kullanamaz.
+
+---
+
+## Railway kullanmak istersen
+
+1. **railway.com** → GitHub ile giriş → **New Project › Deploy from GitHub repo** → `arac-teshis`.
+2. Servis ayarları → **Root Directory**: `backend` (Dockerfile ve `railway.json` oradan okunur).
+3. **Variables**: `ANTHROPIC_API_KEY`, `GOOGLE_MAPS_API_KEY`, `ALLOWED_ORIGIN=*`.
+4. **Settings › Networking › Generate Domain** → çıkan adresi 4. adımdaki `API_BASE_URL` olarak kullan.
+
+## Kendi sunucunda (VPS)
+
+```bash
+git clone https://github.com/Atici69/arac-teshis && cd arac-teshis
+docker build -t arac-teshis-api backend
+docker run -d --restart unless-stopped -p 8787:8787 \
+  -e ANTHROPIC_API_KEY=sk-ant-... -e GOOGLE_MAPS_API_KEY=AIza... \
+  --name arac-teshis-api arac-teshis-api
+```
+
+Önüne HTTPS için Caddy veya Nginx koy (iPhone `http://` adreslere bağlanmaz).
+
+## Sorun giderme
+
+| Belirti | Neden |
+|---|---|
+| Uygulamada "Sunucuya ulaşılamadı" | `API_BASE_URL` yanlış ya da APK değişkenden önce derlendi |
+| "Yapay zekâ servisi yapılandırılmamış" | `ANTHROPIC_API_KEY` girilmemiş |
+| "Servis arama yapılandırılmamış" | `GOOGLE_MAPS_API_KEY` girilmemiş |
+| "Servis listesi alınamadı" | Places API (New) açık değil veya anahtar kısıtlaması yanlış |
+| "Çok fazla istek" | IP başına 10 dakikada 30 istek sınırı; `RATE_LIMIT` ile değiştirilebilir |
+
+Hata ayrıntıları Render'da servis › **Logs** sekmesinde görünür.
