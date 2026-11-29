@@ -92,10 +92,12 @@ document.querySelector('[role=tablist]').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-tab]');
   if (!btn) return;
   selectIn(btn.parentElement, btn);
-  for (const t of ['summary', 'services', 'feedback']) $('tab-' + t).classList.toggle('hidden', t !== btn.dataset.tab);
+  for (const t of ['summary', 'services', 'feedback', 'orders', 'products']) $('tab-' + t).classList.toggle('hidden', t !== btn.dataset.tab);
   if (btn.dataset.tab === 'summary') loadSummary();
   if (btn.dataset.tab === 'services') loadServices();
   if (btn.dataset.tab === 'feedback') loadFeedback();
+  if (btn.dataset.tab === 'orders') loadOrders();
+  if (btn.dataset.tab === 'products') loadProducts();
 });
 
 async function refreshBadges() {
@@ -103,6 +105,8 @@ async function refreshBadges() {
     const s = await api('summary?days=365');
     setBadge('badge-services', s.services.pending);
     setBadge('badge-feedback', s.feedback.open);
+    const o = await api('shop/orders?status=paid');
+    setBadge('badge-orders', o.counts.paid || 0);
   } catch { /* önemsiz */ }
 }
 function setBadge(id, n) {
@@ -319,6 +323,150 @@ async function loadFeedback() {
             onclick: async () => { await api('feedback/' + f.id, { method: 'PATCH', body: { status: 'done' } }); loadFeedback(); refreshBadges(); },
           }, 'Tamamlandı'))
         : null)));
+}
+
+// ---------------------------------------------------------------- mağaza
+
+const tl = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
+const money = (k) => tl.format((k || 0) / 100);
+const PCATS = { adaptor: 'OBD adaptörü', bakim: 'Bakım', elektrik: 'Elektrik', aksesuar: 'Aksesuar' };
+const OSTATUS = {
+  awaiting_payment: 'Ödeme bekliyor', paid: 'Ödendi', preparing: 'Hazırlanıyor', shipped: 'Kargoda',
+  delivered: 'Teslim edildi', cancelled: 'İptal', payment_failed: 'Ödeme başarısız',
+};
+const OPILL = { awaiting_payment: 'pending', paid: 'approved', preparing: 'pending', shipped: 'star', delivered: 'yes', cancelled: 'rejected', payment_failed: 'rejected' };
+
+$('p-cat').append(...Object.entries(PCATS).map(([k, v]) => el('option', { value: k }, v)));
+
+/** "899,90" / "899.90" / "1.299,90" → kuruş */
+function parseTl(text) {
+  let t = String(text || '').trim().replace(/[^\d.,]/g, '');
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  const n = Number(t);
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null;
+}
+
+function openProductForm(p) {
+  $('prd-form').classList.remove('hidden');
+  $('prd-form-title').textContent = p ? 'Ürünü düzenle' : 'Yeni ürün';
+  $('p-id').value = p?.id ?? '';
+  $('p-name').value = p?.name ?? '';
+  $('p-cat').value = p?.category ?? 'adaptor';
+  $('p-price').value = p ? (p.priceKurus / 100).toFixed(2).replace('.', ',') : '';
+  $('p-stock').value = p?.stock ?? 0;
+  $('p-sku').value = p?.sku ?? '';
+  $('p-sort').value = p?.sort ?? 0;
+  $('p-compat').value = p?.compatNote ?? '';
+  $('p-desc').value = p?.description ?? '';
+  $('p-img').value = p?.imageUrl ?? '';
+  $('p-active').checked = p ? p.active : true;
+  $('prd-msg').className = 'msg hidden';
+  $('p-name').focus();
+}
+
+$('prd-add-toggle').addEventListener('click', () => openProductForm(null));
+$('prd-cancel').addEventListener('click', () => $('prd-form').classList.add('hidden'));
+
+$('prd-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = $('prd-msg');
+  const priceKurus = parseTl($('p-price').value);
+  if (!priceKurus) {
+    msg.className = 'msg err';
+    msg.textContent = 'Fiyatı "899,90" gibi yazın.';
+    return;
+  }
+  const body = {
+    name: $('p-name').value, category: $('p-cat').value, priceKurus, stock: Number($('p-stock').value) || 0,
+    sku: $('p-sku').value, sort: Number($('p-sort').value) || 0, compatNote: $('p-compat').value,
+    description: $('p-desc').value, imageUrl: $('p-img').value, active: $('p-active').checked,
+  };
+  const id = $('p-id').value;
+  try {
+    await api(id ? 'shop/products/' + id : 'shop/products', { method: id ? 'PUT' : 'POST', body });
+    $('prd-form').classList.add('hidden');
+    loadProducts();
+  } catch (err) {
+    msg.className = 'msg err';
+    msg.textContent = err.message;
+  }
+});
+
+async function loadProducts() {
+  const { products } = await api('shop/products');
+  $('prd-table').replaceChildren(
+    el('thead', {}, el('tr', {},
+      el('th', {}, 'Ürün'), el('th', {}, 'Kategori'), el('th', { class: 'num' }, 'Fiyat'),
+      el('th', { class: 'num' }, 'Stok'), el('th', {}, 'Durum'), el('th', {}, ''))),
+    el('tbody', {}, products.length
+      ? products.map((p) => el('tr', {},
+          el('td', {}, el('strong', {}, p.name), p.sku ? el('div', { class: 'muted small' }, p.sku) : null),
+          el('td', {}, PCATS[p.category] || p.category),
+          el('td', { class: 'num' }, money(p.priceKurus)),
+          el('td', { class: 'num' }, p.stock <= 0 ? el('span', { class: 'pill rejected' }, 'Tükendi') : nf.format(p.stock)),
+          el('td', {}, el('span', { class: 'pill ' + (p.active ? 'approved' : 'pending') }, p.active ? 'Satışta' : 'Gizli')),
+          el('td', {}, el('button', { class: 'btn small', type: 'button', onclick: () => openProductForm(p) }, 'Düzenle'))))
+      : el('tr', {}, el('td', { colspan: '6', class: 'muted' }, 'Henüz ürün yok. "Ürün ekle" ile başlayın.'))),
+  );
+}
+
+let ordStatus = 'paid';
+
+$('ord-filter').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-status]');
+  if (!btn) return;
+  selectIn($('ord-filter'), btn);
+  ordStatus = btn.dataset.status;
+  loadOrders();
+});
+
+async function patchOrder(id, body) {
+  try {
+    await api('shop/orders/' + id, { method: 'PATCH', body });
+    loadOrders();
+    refreshBadges();
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+async function loadOrders() {
+  const { orders } = await api('shop/orders' + (ordStatus ? '?status=' + ordStatus : ''));
+  const list = $('ord-list');
+  if (!orders.length) return list.replaceChildren(el('p', { class: 'empty' }, 'Bu listede sipariş yok.'));
+
+  list.replaceChildren(...orders.map((o) => {
+    const statusSel = el('select', { 'aria-label': 'Sipariş durumu' },
+      ...Object.entries(OSTATUS).map(([k, v]) => el('option', { value: k, selected: k === o.status }, v)));
+    const cargo = el('input', { type: 'text', value: o.cargoCompany || '', placeholder: 'Kargo firması', 'aria-label': 'Kargo firması' });
+    const track = el('input', { type: 'text', value: o.trackingNo || '', placeholder: 'Takip numarası', 'aria-label': 'Takip numarası' });
+    const inv = el('input', { type: 'text', value: o.invoiceNo || '', placeholder: 'Fatura no', 'aria-label': 'Fatura numarası' });
+    const note = el('input', { type: 'text', value: o.adminNote || '', placeholder: 'Not (sadece panelde)', 'aria-label': 'Not' });
+
+    return el('div', { class: 'card' },
+      el('div', { class: 'head' },
+        el('div', {},
+          el('strong', {}, '#' + o.id + ' · ' + o.name), ' ',
+          el('span', { class: 'pill ' + (OPILL[o.status] || '') }, OSTATUS[o.status] || o.status), ' ',
+          el('span', { class: 'muted small' }, o.paymentMethod === 'transfer' ? 'Havale/EFT · ref G' + o.id : 'Kart')),
+        el('span', { class: 'muted small' }, dateFmt.format(o.createdAt))),
+      el('div', { class: 'meta' }, o.items.map((l) => `${l.qty} × ${l.name} (${money(l.unitKurus)})`).join(' · ')),
+      el('div', { class: 'meta' }, 'Ara toplam ', money(o.subtotalKurus), ' · Kargo ', money(o.shippingKurus), ' · ',
+        el('strong', {}, 'Toplam ' + money(o.totalKurus))),
+      el('div', { class: 'meta' }, [o.phone, o.email].join(' · ')),
+      el('div', { class: 'meta' }, [o.address, o.district, o.city].filter(Boolean).join(', ')),
+      el('div', { class: 'grid two section' },
+        el('div', {}, statusSel), el('div', {}, cargo), el('div', {}, track), el('div', {}, inv)),
+      el('div', { class: 'section' }, note),
+      el('div', { class: 'row actions' },
+        el('button', {
+          class: 'btn small primary', type: 'button',
+          onclick: () => patchOrder(o.id, {
+            status: statusSel.value, cargoCompany: cargo.value, trackingNo: track.value, invoiceNo: inv.value, adminNote: note.value,
+          }),
+        }, 'Kaydet'),
+        el('a', { class: 'btn small', href: 'tel:' + o.phone }, 'Ara')));
+  }));
 }
 
 // ---------------------------------------------------------------- başlangıç

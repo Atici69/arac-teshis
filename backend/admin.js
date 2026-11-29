@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { handleShopAdmin } from './shop.js';
+
 const WEB_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'web');
 const SESSION_HOURS = 12;
 const COOKIE = 'at_admin';
@@ -92,7 +94,7 @@ function json(res, status, data, extra = {}) {
  * /admin ve /admin/api/* isteklerini işler. İşlediyse true döner.
  * readJson: gövdeyi okuyan fonksiyon; ip: istemci IP'si.
  */
-export async function handleAdmin(req, res, urlPath, { store, readJson, ip }) {
+export async function handleAdmin(req, res, urlPath, { store, shop, readJson, ip }) {
   if (urlPath === '/admin' || urlPath === '/admin/') {
     if (!adminPassword()) {
       res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
@@ -183,6 +185,8 @@ export async function handleAdmin(req, res, urlPath, { store, readJson, ip }) {
     json(res, ok ? 200 : 404, ok ? { ok: true } : { error: 'Kayıt bulunamadı.' });
     return true;
   }
+
+  if (shop && route.startsWith('shop/') && (await handleShopAdmin(route, method, req, res, { shop, readJson, json }))) return true;
 
   json(res, 404, { error: 'Bulunamadı.' });
   return true;

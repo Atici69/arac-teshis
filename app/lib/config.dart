@@ -20,6 +20,9 @@ class AppConfig {
     defaultValue: '',
   );
 
+  /// Ön bilgilendirme formu + mesafeli satış sözleşmesi sayfası (sitede yayınlanınca verilir).
+  static const salesTermsUrl = String.fromEnvironment('SALES_TERMS_URL', defaultValue: '');
+
   /// Yakın servis arama yarıçapı (metre)
   static const serviceRadiusMeters = 10000;
 }

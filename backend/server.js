@@ -13,6 +13,7 @@ import http from 'node:http';
 
 import { handleAdmin, serveStatic } from './admin.js';
 import { makeStore, openDb } from './db.js';
+import { ShopError, handlePaymentPages, makeShopStore, shopRoutes } from './shop.js';
 
 const PORT = Number(process.env.PORT || 8787);
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || '';
@@ -32,6 +33,7 @@ const PLACES_SEARCH_USD = Number(process.env.PLACES_SEARCH_USD || 0.032); // Nea
 const PLACES_DETAILS_USD = Number(process.env.PLACES_DETAILS_USD || 0.02); // Place Details, servis başına
 
 export const store = makeStore(openDb(process.env.DB_PATH));
+export const shop = makeShopStore(store.db);
 
 // ------------------------------------------------------------------ yardımcılar
 
@@ -535,7 +537,10 @@ const routes = {
   '/api/events': recordEvents,
   '/api/feedback': recordFeedback,
   '/api/service-applications': serviceApplication,
+  ...shopRoutes(shop, { mock: MOCK }),
 };
+// Ucuz uçlar: geniş istek sınırı
+const LIGHT_ROUTES = new Set(['/api/events', '/api/feedback', '/api/shop/products', '/api/shop/order']);
 
 export const server = http.createServer(async (req, res) => {
   try {
@@ -549,8 +554,9 @@ export const server = http.createServer(async (req, res) => {
     });
     if (path === '/admin' || path.startsWith('/admin/')) {
       const ip = clientIp(req);
-      if (await handleAdmin(req, res, path, { store, readJson, ip })) return;
+      if (await handleAdmin(req, res, path, { store, shop, readJson, ip })) return;
     }
+    if (path.startsWith('/odeme/') && (await handlePaymentPages(req, res, path, shop, { mock: MOCK }))) return;
     if (req.method === 'GET' && (path === '/servis-basvuru' || path === '/servis-basvuru/')) {
       return serveStatic(res, 'servis-basvuru.html');
     }
@@ -558,12 +564,12 @@ export const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && path === '/style.css') return serveStatic(res, 'style.css');
     const handler = routes[path];
     if (!handler || req.method !== 'POST') throw new HttpError(404, 'Bulunamadı.');
-    const light = path === '/api/events' || path === '/api/feedback';
+    const light = LIGHT_ROUTES.has(path);
     rateLimit(req, light ? 'light' : 'main', light ? LIGHT_LIMIT : LIMIT);
     const body = await readJson(req);
-    send(res, 200, await handler(body));
+    send(res, 200, await handler(body, req));
   } catch (e) {
-    const status = e instanceof HttpError ? e.status : 500;
+    const status = e instanceof HttpError || e instanceof ShopError ? e.status : 500;
     if (status === 500) console.error(e);
     send(res, status, { error: status === 500 ? 'Beklenmeyen bir hata oluştu.' : e.message });
   }

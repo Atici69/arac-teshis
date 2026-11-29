@@ -30,6 +30,8 @@
         <button class="tab" role="tab" data-tab="summary" aria-selected="true">Özet</button>
         <button class="tab" role="tab" data-tab="services" aria-selected="false">Servisler<span id="badge-services" class="badge hidden"></span></button>
         <button class="tab" role="tab" data-tab="feedback" aria-selected="false">Geri bildirim<span id="badge-feedback" class="badge hidden"></span></button>
+        <button class="tab" role="tab" data-tab="orders" aria-selected="false">Siparişler<span id="badge-orders" class="badge hidden"></span></button>
+        <button class="tab" role="tab" data-tab="products" aria-selected="false">Ürünler</button>
       </nav>
       <button id="logout" class="btn small" type="button">Çıkış</button>
     </div>
@@ -102,6 +104,43 @@
       <button class="tab" data-status="" aria-selected="false">Tümü</button>
     </div>
     <div id="fb-list" class="section"></div>
+  </section>
+
+  <!-- SİPARİŞLER -->
+  <section id="tab-orders" role="tabpanel" class="hidden">
+    <div class="tabs" id="ord-filter">
+      <button class="tab" data-status="paid" aria-selected="true">Ödendi, hazırlanacak</button>
+      <button class="tab" data-status="awaiting_payment" aria-selected="false">Ödeme bekleyen</button>
+      <button class="tab" data-status="preparing" aria-selected="false">Hazırlanıyor</button>
+      <button class="tab" data-status="shipped" aria-selected="false">Kargoda</button>
+      <button class="tab" data-status="" aria-selected="false">Tümü</button>
+    </div>
+    <p class="muted small">Havale/EFT siparişlerinde para hesaba geçince durumu "Ödendi" yapın. Kargo takip numarası girilince müşteri uygulamada görür.</p>
+    <div id="ord-list" class="section"></div>
+  </section>
+
+  <!-- ÜRÜNLER -->
+  <section id="tab-products" role="tabpanel" class="hidden">
+    <div class="row"><button id="prd-add-toggle" class="btn primary" type="button">Ürün ekle</button></div>
+    <form id="prd-form" class="panel hidden section">
+      <h2 id="prd-form-title">Yeni ürün</h2>
+      <input id="p-id" type="hidden">
+      <div class="grid two">
+        <div><label for="p-name">Ürün adı</label><input id="p-name" type="text" required maxlength="160"></div>
+        <div><label for="p-cat">Kategori</label><select id="p-cat"></select></div>
+        <div><label for="p-price">Fiyat, TL (KDV dahil)</label><input id="p-price" type="text" inputmode="decimal" required placeholder="899,90"></div>
+        <div><label for="p-stock">Stok</label><input id="p-stock" type="number" min="0" step="1" value="0"></div>
+        <div><label for="p-sku">Stok kodu (isteğe bağlı)</label><input id="p-sku" type="text" maxlength="60"></div>
+        <div><label for="p-sort">Sıra (küçük olan önce)</label><input id="p-sort" type="number" step="1" value="0"></div>
+      </div>
+      <label for="p-compat">Uyumluluk notu</label><input id="p-compat" type="text" maxlength="300" placeholder="ör. iPhone ve Android, OBD-II portlu araçlar">
+      <label for="p-desc">Açıklama</label><textarea id="p-desc" rows="4" maxlength="4000"></textarea>
+      <label for="p-img">Görsel adresi (https://...)</label><input id="p-img" type="url" maxlength="500">
+      <label class="check section"><input id="p-active" type="checkbox" checked> Satışta</label>
+      <div class="row section"><button class="btn primary" type="submit">Kaydet</button><button id="prd-cancel" class="btn" type="button">Vazgeç</button></div>
+      <div id="prd-msg" class="msg hidden" role="status"></div>
+    </form>
+    <div class="panel section"><div class="table-wrap"><table id="prd-table"></table></div></div>
   </section>
 </main>
 
