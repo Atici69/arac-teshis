@@ -69,6 +69,37 @@ backend'ini senin adına kullanamaz.
 
 ---
 
+## Mağaza ve ödeme
+
+Mağaza backend'in içindedir; ürünler ve siparişler yönetim panelinin **Ürünler** ve **Siparişler**
+sekmelerinden yönetilir. Kart bilgisi sunucuya hiç gelmez, ödeme iyzico'nun güvenli sayfasında yapılır.
+
+> Render'ın ücretsiz planında disk kalıcı değil: ürünler ve siparişler her yeniden kurulumda silinir.
+> Gerçek satışa başlamadan önce backend'i kalıcı diskli bir sunucuya (Natro VPS + Docker, aşağıda) taşıyın.
+
+| Değişken | Ne işe yarar |
+|---|---|
+| `PUBLIC_URL` | Backend'in dış adresi, ör. `https://api.gostergem.com.tr`. iyzico ödeme dönüşü buraya gelir. |
+| `IYZICO_API_KEY`, `IYZICO_SECRET_KEY` | iyzico panelindeki anahtarlar. Doluysa kartla ödeme açılır. |
+| `IYZICO_BASE_URL` | Varsayılan test ortamı `https://sandbox-api.iyzipay.com`. Canlıya geçince `https://api.iyzipay.com`. |
+| `IYZICO_IDENTITY_NUMBER` | iyzico'nun zorunlu tuttuğu alıcı kimlik alanı için varsayılan değer (iyzico'ya danışın). |
+| `SHIPPING_FEE_KURUS` | Kargo ücreti, kuruş (ör. `4990` = 49,90 TL). Boşsa 0. |
+| `FREE_SHIPPING_KURUS` | Bu tutar ve üstü kargo bedava (ör. `100000` = 1.000 TL). Boşsa kapalı. |
+| `BANK_NAME`, `BANK_HOLDER`, `BANK_IBAN` | Doluysa havale/EFT seçeneği açılır. |
+| `PAYMENT_MOCK=1` | Gerçek ödeme olmadan uçtan uca deneme (test ödeme sayfası açılır). |
+
+Sıra:
+
+1. iyzico'ya üye iş yeri başvurusu yap (şirket evrakı ister). Onay gelene kadar test (sandbox) anahtarlarıyla dene.
+2. Panelde **Ürünler › Ürün ekle**: ad, KDV dahil fiyat, stok.
+3. Uygulamadan sipariş ver, test kartıyla öde, panelde **Siparişler**'de "Ödendi" olarak gör.
+4. Ön bilgilendirme formu ve mesafeli satış sözleşmesini sitede yayınla, adresini derlemede
+   `--dart-define=SALES_TERMS_URL=https://...` ile ver (GitHub Actions değişkeni `SALES_TERMS_URL`).
+5. Canlı anahtarları gir, `IYZICO_BASE_URL=https://api.iyzipay.com` yap.
+
+Fatura: şimdilik panelde siparişe fatura numarası elle yazılır. e-Arşiv/e-Fatura entegratörü seçilince
+otomatik kesim eklenecek.
+
 ## Railway kullanmak istersen
 
 1. **railway.com** → GitHub ile giriş → **New Project › Deploy from GitHub repo** → `arac-teshis`.
@@ -105,6 +136,8 @@ kursan da veriler kalır. Yedek: `docker run --rm -v arac-teshis-data:/d -v "$PW
 | "Servis listesi alınamadı" | Places API (New) açık değil veya anahtar kısıtlaması yanlış |
 | `/admin` "Yönetim paneli kapalı" diyor | `ADMIN_PASSWORD` tanımlı değil ya da 10 karakterden kısa |
 | Onayladığım servis uygulamada çıkmıyor | Panelde servise konum girilmemiş ya da seçilen uzmanlık kategorisi aramayla uyuşmuyor |
+| Kartla ödeme seçeneği görünmüyor | `IYZICO_API_KEY` / `IYZICO_SECRET_KEY` girilmemiş |
+| Ödeme sonrası sipariş "Ödeme bekliyor"da kalıyor | `PUBLIC_URL` yanlış; iyzico dönüşü backend'e ulaşamıyor |
 | "Çok fazla istek" | IP başına 10 dakikada 30 istek sınırı; `RATE_LIMIT` ile değiştirilebilir |
 
 Hata ayrıntıları Render'da servis › **Logs** sekmesinde görünür.

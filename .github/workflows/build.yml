@@ -17,6 +17,7 @@ env:
     --dart-define=API_BASE_URL=${{ vars.API_BASE_URL || 'http://localhost:8787' }}
     --dart-define=SHOP_URL=${{ vars.SHOP_URL || 'https://ornek-magaza.com/adaptor' }}
     --dart-define=WHATSAPP_ORDER=${{ vars.WHATSAPP_ORDER || '' }}
+    --dart-define=SALES_TERMS_URL=${{ vars.SALES_TERMS_URL || '' }}
 
 jobs:
   backend:
@@ -46,6 +47,7 @@ jobs:
           curl -fs -X POST localhost:8787/api/explain-code -H 'Content-Type: application/json' -d '{"code":"P0420"}'
           curl -fs localhost:8787/admin | grep -q 'Yönetim Paneli'
           curl -fs localhost:8787/servis-basvuru | grep -q 'Servisinizi'
+          curl -fs -X POST localhost:8787/api/shop/products -H 'Content-Type: application/json' -d '{}' | grep -q '"products"'
           curl -fs -X POST localhost:8787/api/events -H 'Content-Type: application/json' -d '{"device":"ci-cihaz-0001","events":[{"type":"app_open"}]}' | grep -q '"saved":1'
           docker logs api
 

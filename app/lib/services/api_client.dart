@@ -204,4 +204,14 @@ class ApiClient {
   Future<ServiceDetails> serviceDetails(String id) async {
     return ServiceDetails.fromJson(await _post('/api/service-details', {'id': id}));
   }
+
+  // ------------------------------------------------------------ mağaza
+
+  Future<Map<String, dynamic>> shopProducts() => _post('/api/shop/products', {});
+
+  /// Siparişi oluşturur. Kartla ödemede `paymentUrl`, havalede `transfer` (IBAN) döner.
+  Future<Map<String, dynamic>> placeOrder(Map<String, dynamic> body) => _post('/api/shop/orders', body);
+
+  Future<Map<String, dynamic>> orderStatus(int id, String token) =>
+      _post('/api/shop/order', {'id': id, 'token': token});
 }

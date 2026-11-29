@@ -28,6 +28,19 @@ services:
         generateValue: true
       - key: NODE_NO_WARNINGS
         value: "1"
+      # Mağaza (YAYINA-ALMA.md › Mağaza ve ödeme)
+      - key: PUBLIC_URL
+        sync: false
+      - key: IYZICO_API_KEY
+        sync: false
+      - key: IYZICO_SECRET_KEY
+        sync: false
+      - key: IYZICO_BASE_URL
+        value: "https://sandbox-api.iyzipay.com"
+      - key: SHIPPING_FEE_KURUS
+        sync: false
+      - key: BANK_IBAN
+        sync: false
 # UYARI: Render ücretsiz planda disk kalıcı değildir; panel verileri (servisler, geri bildirimler,
 # istatistikler) her yeniden kurulumda silinir. Kalıcı veri için Natro VPS + Docker (YAYINA-ALMA.md)
 # ya da Render'ın ücretli planında "Disk" ekleyip DB_PATH'i o diske yönlendirin.

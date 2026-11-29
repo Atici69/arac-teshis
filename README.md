@@ -30,7 +30,7 @@ arac_teshis/
 | Adaptörle arıza tarama, kod silme, canlı veri | ✓ | ✓ (BLE adaptör şart) | – |
 | Lamba fotoğrafı / kod yazma / belirti anlatma | ✓ | ✓ | ✓ |
 | Yakın servisler (ara, WhatsApp, yol tarifi) | ✓ | ✓ | ✓ |
-| Adaptör mağazası | ✓ | ✓ | ✓ |
+| Mağaza: ürünler, sepet, kartla ödeme (iyzico), havale/EFT, sipariş takibi | ✓ | ✓ | ✓ |
 
 Web'de adaptör yok: iPhone'daki Safari Web Bluetooth desteklemiyor, Android Chrome'da da araç
 adaptörleriyle güvenilir değil. Web sürümü kullanıcıyı adaptörsüz teşhise yönlendirir.

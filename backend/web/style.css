@@ -60,7 +60,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* formlar */
 label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
-input[type=text], input[type=tel], input[type=password], input[type=number], textarea, select {
+input[type=text], input[type=tel], input[type=password], input[type=number], input[type=url], input[type=email], textarea, select {
   width: 100%; background: var(--surface-alt); color: var(--text); border: 1px solid #d5dbe3; border-radius: 10px; padding: 10px 12px; font: inherit; min-height: 44px;
 }
 textarea { min-height: 90px; resize: vertical; }
