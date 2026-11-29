@@ -19,7 +19,7 @@ class AracTeshisApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Araç Teşhis',
+      title: 'Göstergem',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       home: const RootShell(),

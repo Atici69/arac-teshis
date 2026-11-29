@@ -79,18 +79,18 @@ class _PhotoTabState extends State<_PhotoTab> {
       children: [
         Container(
           height: 300,
-          decoration: BoxDecoration(color: const Color(0xFF05070A), borderRadius: BorderRadius.circular(20)),
+          decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(20)),
           child: Center(
             child: _loading
                 ? const Column(mainAxisSize: MainAxisSize.min, children: [
-                    CircularProgressIndicator(),
+                    CircularProgressIndicator(color: AppColors.amber),
                     SizedBox(height: 14),
-                    Text('Lambalar tanınıyor…'),
+                    Text('Lambalar tanınıyor…', style: TextStyle(color: Colors.white)),
                   ])
                 : const Column(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.dashboard_outlined, size: 56, color: AppColors.info),
+                    Icon(Icons.dashboard_outlined, size: 56, color: AppColors.amber),
                     SizedBox(height: 12),
-                    Text('Gösterge panelinin fotoğrafını çek', style: TextStyle(fontWeight: FontWeight.w600)),
+                    Text('Gösterge panelinin fotoğrafını çek', style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white)),
                   ]),
           ),
         ),

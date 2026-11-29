@@ -28,7 +28,7 @@ class HomeScreen extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
           children: [
-            const Text('Araç Teşhis', style: TextStyle(fontSize: 13, color: AppColors.muted)),
+            const Text('Göstergem', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.ink, letterSpacing: 0.2)),
             const SizedBox(height: 4),
             Text(obd.connectedName ?? 'Aracım',
                 style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
