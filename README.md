@@ -84,6 +84,8 @@ Uç noktalar (hepsi `POST`, JSON): `/api/analyze-photo`, `/api/analyze-symptom`,
 
 Yayına alma adımları (Render, Railway, kendi sunucun): **[YAYINA-ALMA.md](YAYINA-ALMA.md)**
 
+Tüm markalar ve detaylı teşhis analizi: **[docs/ANALIZ-tum-markalar.md](docs/ANALIZ-tum-markalar.md)**
+
 ## 2. Flutter uygulamasını kur
 
 Flutter 3.27 veya üstü gerekli.
