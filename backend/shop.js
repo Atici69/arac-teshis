@@ -62,6 +62,10 @@ CREATE TABLE IF NOT EXISTS orders (
 CREATE INDEX IF NOT EXISTS orders_status ON orders(status, created_at);
 `;
 
+// iyzico ödeme formu belirli bir süre geçerlidir; bundan uzun bekleyen kart siparişi iptal edilir.
+const EXPIRED_NOTE = 'Ödeme tamamlanmadı (süre doldu)';
+const STALE_CARD_ORDER_MS = Number(process.env.STALE_CARD_ORDER_MIN || 60) * 60 * 1000;
+
 export const ORDER_STATUSES = ['awaiting_payment', 'paid', 'preparing', 'shipped', 'delivered', 'cancelled', 'payment_failed'];
 export const PRODUCT_CATEGORIES = ['adaptor', 'bakim', 'elektrik', 'aksesuar'];
 
@@ -177,8 +181,17 @@ export function makeShopStore(db) {
     /** Ödeme sonucu: başarılıysa 'paid', değilse stok iade + 'payment_failed'. Sadece bekleyen siparişi değiştirir. */
     settlePayment(id, { ok, paymentId = null }) {
       const o = this.getOrder(id);
-      if (!o || o.status !== 'awaiting_payment') return o;
+      if (!o) return o;
       const now = Date.now();
+      // Süre dolduğu için iptal edilmiş siparişin ödemesi geç onaylandıysa: para alındı, siparişi geri getir
+      if (ok && o.status === 'cancelled' && o.paymentMethod === 'card' && (o.adminNote || '').startsWith(EXPIRED_NOTE)) {
+        const dec = db.prepare('UPDATE products SET stock = MAX(stock - ?, 0), updated_at = ? WHERE id = ?');
+        for (const l of o.items) dec.run(l.qty, now, l.id);
+        db.prepare("UPDATE orders SET status = 'paid', payment_id = ?, admin_note = ?, updated_at = ? WHERE id = ?")
+          .run(paymentId, 'Ödeme süre dolduktan sonra onaylandı, stoğu kontrol edin', now, o.id);
+        return this.getOrder(id);
+      }
+      if (o.status !== 'awaiting_payment') return o;
       if (ok) {
         db.prepare("UPDATE orders SET status = 'paid', payment_id = ?, updated_at = ? WHERE id = ?").run(paymentId, now, o.id);
       } else {
@@ -191,6 +204,20 @@ export function makeShopStore(db) {
     restock(o) {
       const inc = db.prepare('UPDATE products SET stock = stock + ?, updated_at = ? WHERE id = ?');
       for (const l of o.items) inc.run(l.qty, Date.now(), l.id);
+    },
+
+    /** Ödeme sayfası yarım bırakılan kart siparişlerini iptal edip stoğu geri verir. */
+    expireStaleCardOrders(maxAgeMs = STALE_CARD_ORDER_MS) {
+      const cutoff = Date.now() - maxAgeMs;
+      const stale = db.prepare(`SELECT id FROM orders WHERE status = 'awaiting_payment' AND payment_method = 'card'
+        AND created_at < ?`).all(cutoff);
+      for (const { id } of stale) {
+        const o = this.getOrder(id);
+        this.restock(o);
+        db.prepare("UPDATE orders SET status = 'cancelled', admin_note = ?, updated_at = ? WHERE id = ?")
+          .run(EXPIRED_NOTE, Date.now(), id);
+      }
+      return stale.length;
     },
 
     listOrders(status = null) {
@@ -299,6 +326,8 @@ async function iyzicoRetrieve(token) {
   return {
     ok: res.status === 'success' && res.paymentStatus === 'SUCCESS',
     orderId: Number(String(res.basketId || '').replace(/^G/, '')) || null,
+    // price = sepet tutarı; paidPrice taksit farkı yansıtılırsa daha yüksek olabilir
+    priceKurus: res.price != null ? Math.round(Number(res.price) * 100) : null,
     paidKurus: res.paidPrice != null ? Math.round(Number(res.paidPrice) * 100) : null,
     paymentId: res.paymentId || null,
   };
@@ -353,6 +382,7 @@ function validateCustomer(c = {}) {
 export function shopRoutes(shop, { mock }) {
   return {
     '/api/shop/products': () => {
+      shop.expireStaleCardOrders();
       const cfg = shopConfig(mock);
       return {
         products: shop.listProducts().map(({ active, sort, updatedAt, ...p }) => ({ ...p, inStock: p.stock > 0 })),
@@ -371,6 +401,7 @@ export function shopRoutes(shop, { mock }) {
       const items = Array.isArray(body.items) ? body.items.slice(0, 20) : [];
       if (!items.length) throw new ShopError(400, 'Sepetiniz boş.');
       const customer = validateCustomer(body.customer);
+      shop.expireStaleCardOrders(); // yarım kalan siparişlerin ayırdığı stoğu serbest bırak
 
       const order = shop.createOrder({ items, customer, paymentMethod: method, device: body.device }, cfg);
       if (method === 'transfer') {
@@ -470,12 +501,21 @@ export async function handlePaymentPages(req, res, path, shop, { mock }) {
       result = { ok: form.fail !== '1', paymentId: 'TEST' };
     } else {
       // Sonuca tarayıcıdan gelen veriyle değil, iyzico'ya sorarak karar verilir.
-      const r = await iyzicoRetrieve(token).catch(() => ({ ok: false }));
-      const matches = r.orderId === o.id && r.paidKurus === o.totalKurus;
+      let r;
+      try {
+        r = await iyzicoRetrieve(token);
+      } catch {
+        // iyzico'ya ulaşılamadı: ödeme olmuş olabilir, siparişi başarısız sayma
+        sendHtml(res, 200, page('Kontrol ediliyor', `<h1>Ödemeniz kontrol ediliyor</h1>
+          <p>Sipariş numaranız <strong>#${o.id}</strong>. Birkaç dakika içinde uygulamada durum güncellenir.</p>`));
+        return true;
+      }
+      const matches = r.orderId === o.id && r.priceKurus === o.totalKurus && r.paidKurus >= o.totalKurus;
+      if (r.ok && !matches) console.error(`Ödeme tutarı/sipariş uyuşmuyor: sipariş ${o.id}, iyzico ${JSON.stringify(r)}`);
       result = { ok: r.ok && matches, paymentId: r.paymentId };
     }
     const after = shop.settlePayment(o.id, result);
-    const ok = after.status === 'paid' || (after.status !== 'payment_failed' && after.status !== 'awaiting_payment');
+    const ok = ['paid', 'preparing', 'shipped', 'delivered'].includes(after.status);
     sendHtml(res, 200, page(ok ? 'Ödeme alındı' : 'Ödeme alınamadı', ok
       ? `<h1>Ödemeniz alındı</h1><p>Sipariş numaranız <strong>#${after.id}</strong>. Kargoya verilince bildireceğiz.</p>
          <p class="muted">Bu sayfayı kapatıp Göstergem uygulamasına dönebilirsiniz.</p>`
@@ -504,6 +544,7 @@ export async function handleShopAdmin(route, method, req, res, { shop, readJson,
     return true;
   }
   if (route === 'shop/orders' && method === 'GET') {
+    shop.expireStaleCardOrders();
     const status = new URL(req.url, 'http://x').searchParams.get('status');
     json(res, 200, {
       orders: shop.listOrders(ORDER_STATUSES.includes(status) ? status : null).map(({ publicToken, paymentToken, ...o }) => o),

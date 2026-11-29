@@ -175,3 +175,31 @@ test('iyzico IYZWSv2 başlığı doğru biçimde', () => {
   assert.equal(h['x-iyzi-rnd'], '123456789');
   assert.equal(kurusToStr(34990), '349.90');
 });
+
+test('yarım kalan kart siparişi süre dolunca iptal edilir, stok döner', async () => {
+  const { shop } = await import('../server.js');
+  const stock = () => shop.getProduct(cheapId).stock;
+  const before = stock();
+  const r = await post('/api/shop/orders', { items: [{ id: cheapId, qty: 1 }], customer, paymentMethod: 'card', consent: true });
+  const { order } = await r.json();
+  assert.equal(stock(), before - 1);
+  assert.equal(shop.expireStaleCardOrders(0 - 1000), 1, 'süresi dolmuş sayılır');
+  assert.equal(stock(), before);
+  assert.equal(shop.getOrder(order.id).status, 'cancelled');
+});
+
+test('süre dolduktan sonra gelen başarılı ödeme siparişi geri getirir', async () => {
+  const { shop } = await import('../server.js');
+  const r = await post('/api/shop/orders', { items: [{ id: cheapId, qty: 1 }], customer, paymentMethod: 'card', consent: true });
+  const j = await r.json();
+  shop.expireStaleCardOrders(-1000);
+  assert.equal(shop.getOrder(j.order.id).status, 'cancelled');
+  const payToken = new URL(j.paymentUrl).searchParams.get('token');
+  const res = await fetch(base + '/odeme/sonuc', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ token: payToken }),
+  });
+  assert.match(await res.text(), /Ödemeniz alındı/);
+  assert.equal(shop.getOrder(j.order.id).status, 'paid');
+});
