@@ -2,7 +2,7 @@
 """Eski Gradle ayarlı eklentileri yeni Android derleme araçlarına uydurur.
 
 `flutter pub get`ten sonra çalıştırılır (app/ klasöründe):  python3 tool/patch_plugins.py
-- usb_serial: jcenter() artık yok → mavenCentral(); namespace eksikse eklenir.
+- usb_serial: jcenter() artık yok → mavenCentral(); namespace eksikse eklenir; compileSdk 35.
 Birden fazla çalıştırmak güvenlidir.
 """
 import os
@@ -20,6 +20,8 @@ def patch_usb_serial():
         s = g.read_text(encoding="utf-8")
         orig = s
         s = re.sub(r"\bjcenter\(\)", "mavenCentral()", s)
+        # Yeni androidx kütüphaneleri en az API 34 ile derlenmeyi istiyor.
+        s = re.sub(r"\bcompileSdk(Version)?\s*=?\s*\d+", "compileSdkVersion 35", s)
         if "namespace" not in s:
             pkg = "dev.bessems.usbserial"
             manifest = g.parent / "src/main/AndroidManifest.xml"
