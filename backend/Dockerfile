@@ -8,7 +8,7 @@ FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production PORT=8787 DB_PATH=/app/data/arac-teshis.db NODE_NO_WARNINGS=1
 
-COPY package.json server.js db.js admin.js ./
+COPY package.json server.js db.js admin.js legal.js ./
 COPY web ./web
 RUN mkdir -p /app/data && chown node:node /app/data
 
