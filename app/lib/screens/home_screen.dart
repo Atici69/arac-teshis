@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../config.dart';
 import '../main.dart';
 import '../obd/dtc_database.dart';
 import '../obd/models.dart';
@@ -38,6 +39,18 @@ class HomeScreen extends StatelessWidget {
               ),
               const SizedBox(width: 9),
               const Text('Göstergem', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w300, letterSpacing: -0.2)),
+              if (AppConfig.demoMode) ...[
+                const Spacer(),
+                Tooltip(
+                  message: 'Sunucu henüz bağlı değil; fotoğraf ve belirti teşhisinde örnek sonuç gösterilir.',
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(color: AppColors.accentBg, borderRadius: BorderRadius.circular(999)),
+                    child: const Text('Deneme modu',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.warn)),
+                  ),
+                ),
+              ],
             ]),
             const SizedBox(height: 18),
             Text(obd.connectedName ?? 'Aracım',

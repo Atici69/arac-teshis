@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../config.dart';
 import '../obd/models.dart';
+import 'demo_api.dart';
 
 Severity severityFrom(String? s) => switch (s) {
       'urgent' => Severity.urgent,
@@ -121,6 +122,11 @@ class ApiClient {
   final _base = Uri.parse(AppConfig.apiBaseUrl);
 
   Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) async {
+    // Sunucu adresi verilmeden derlendiyse örnek cevaplarla çalış (akışı denemek için).
+    if (AppConfig.demoMode) {
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      return demoResponse(path, body);
+    }
     try {
       final res = await http
           .post(_base.resolve(path),

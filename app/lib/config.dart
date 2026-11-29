@@ -8,6 +8,12 @@ class AppConfig {
     defaultValue: 'http://localhost:8787',
   );
 
+  /// Deneme modu: sunucu adresi verilmeden (localhost ile) derlendiyse uygulama sunucuya
+  /// gitmez, örnek cevaplar gösterir. Telefonda "localhost" zaten hiçbir sunucuya ulaşmaz.
+  /// Zorla kapatmak için: --dart-define=DEMO=false
+  static bool get demoMode =>
+      const bool.fromEnvironment('DEMO', defaultValue: true) && apiBaseUrl.contains('localhost');
+
   /// Adaptör satış sayfası (kendi mağazan, Trendyol mağazan vb.)
   static const shopUrl = String.fromEnvironment(
     'SHOP_URL',
