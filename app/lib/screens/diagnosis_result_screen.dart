@@ -4,6 +4,7 @@ import '../obd/models.dart';
 import '../services/api_client.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/feedback_bar.dart';
 import 'services_screen.dart';
 import 'shop_screen.dart';
 
@@ -99,6 +100,8 @@ class DiagnosisResultScreen extends StatelessWidget {
             DisclaimerText(anyUrgent
                 ? 'Bu bir ön bilgidir. Kırmızı lamba yanıyorsa sürüşü sürdürmeyin.'
                 : 'Bu bir ön bilgidir. Kesin sonuç için servis kontrolü gerekir.'),
+            const SizedBox(height: 16),
+            FeedbackBar(kind: fromPhoto ? 'photo' : 'symptom'),
             const SizedBox(height: 20),
             FilledButton.icon(
               icon: const Icon(Icons.place_outlined),

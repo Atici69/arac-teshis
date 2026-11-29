@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../obd/dtc_database.dart';
 import '../obd/models.dart';
 import '../obd/obd_service.dart';
+import '../services/telemetry.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'connect_sheet.dart';
@@ -25,7 +26,15 @@ class _ScanScreenState extends State<ScanScreen> {
     if (!obd.isReady && !await showConnectSheet(context)) return;
     setState(() => _scanning = true);
     try {
-      await obd.readFaults();
+      final r = await obd.readFaults();
+      final codes = r.allCodes.take(10).toList();
+      if (codes.isEmpty) {
+        Telemetry.instance.track('scan');
+      } else {
+        for (final c in codes) {
+          Telemetry.instance.track('scan', code: c);
+        }
+      }
     } catch (e) {
       if (mounted) showSnack(context, 'Tarama başarısız: $e');
     } finally {

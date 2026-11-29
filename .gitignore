@@ -15,3 +15,8 @@ backend/node_modules/
 *.keystore
 *.jks
 key.properties
+
+# Backend veritabanı
+backend/data/
+*.db-wal
+*.db-shm

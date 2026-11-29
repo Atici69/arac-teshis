@@ -3,6 +3,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/api_client.dart';
+import '../services/telemetry.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
@@ -53,6 +54,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
     try {
       final pos = await _position();
       final places = await ApiClient.instance.nearbyServices(pos.latitude, pos.longitude, category: _category);
+      Telemetry.instance.track('service_search', category: _category);
       if (mounted) setState(() => _places = places);
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -149,6 +151,8 @@ class _ServicesScreenState extends State<ServicesScreen> {
   Future<ServiceDetails?> _loadDetails(ServicePlace p) async {
     final cached = _details[p.id];
     if (cached != null) return cached;
+    // Anlaşmalı servislerin telefonu listeyle birlikte gelir; ayrıca sormaya gerek yok.
+    if (p.phone != null && p.phone!.isNotEmpty) return ServiceDetails(phone: p.phone);
     if (p.id.isEmpty || _detailsLoading.contains(p.id)) return null;
     setState(() => _detailsLoading.add(p.id));
     try {
@@ -172,6 +176,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
       showSnack(context, 'Bu servisin telefonu kayıtlı değil. Yol tarifini kullanabilirsiniz.');
       return;
     }
+    Telemetry.instance.track('service_contact', category: _category);
     action(phone);
   }
 
@@ -206,12 +211,12 @@ class _ServicesScreenState extends State<ServicesScreen> {
                 ],
               ]),
             ),
-            if (recommended)
+            if (p.featured || recommended)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(color: AppColors.accentBg, borderRadius: BorderRadius.circular(999)),
-                child: const Text('EN YAKIN',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.accent)),
+                child: Text(p.featured ? 'ÖNERİLEN' : 'EN YAKIN',
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.accent)),
               ),
           ]),
           const SizedBox(height: 12),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
+import '../services/telemetry.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
@@ -17,6 +18,13 @@ enum _Fuel { benzin, dizel }
 
 class _ShopScreenState extends State<ShopScreen> {
   final _year = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    Telemetry.instance.track('shop_open');
+  }
+
   _Fuel _fuel = _Fuel.benzin;
   String? _result;
   bool? _ok;

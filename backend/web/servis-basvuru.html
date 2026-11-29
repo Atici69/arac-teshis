@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Servis Başvurusu — Araç Teşhis</title>
+<meta name="description" content="Oto servisinizi Araç Teşhis uygulamasına ücretsiz ekleyin; arızası belli müşteriler size yönlendirilsin.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="wrap narrow">
+  <h1>Servisinizi Araç Teşhis'e ekleyin</h1>
+  <p class="muted">Araç Teşhis, sürücülerin arabalarındaki arızayı telefondan öğrenmesini sağlayan bir uygulama. Arızaya uygun yakın servisleri gösteriyoruz. Listeye eklenmek şu an <strong>ücretsiz</strong>; başvurunuzu inceleyip sizi arayacağız.</p>
+
+  <form id="form" class="panel section" novalidate>
+    <label for="name">Servis adı *</label>
+    <input id="name" type="text" autocomplete="organization" required maxlength="120">
+
+    <label for="contactName">Yetkili adı</label>
+    <input id="contactName" type="text" autocomplete="name" maxlength="80">
+
+    <label for="phone">Telefon *</label>
+    <input id="phone" type="tel" autocomplete="tel" required placeholder="0 5xx xxx xx xx" maxlength="30">
+
+    <div class="row">
+      <div class="grow"><label for="city">İl</label><input id="city" type="text" maxlength="40"></div>
+      <div class="grow"><label for="district">İlçe</label><input id="district" type="text" maxlength="60"></div>
+    </div>
+
+    <label for="address">Açık adres</label>
+    <input id="address" type="text" autocomplete="street-address" maxlength="300">
+
+    <label>Konum</label>
+    <div class="row">
+      <button id="locate" class="btn" type="button">Konumumu ekle</button>
+      <span id="loc-status" class="muted small">Dükkândaysanız tek dokunuşla ekleyebilirsiniz.</span>
+    </div>
+
+    <fieldset class="section">
+      <legend class="small"><strong>Uzmanlık alanlarınız</strong></legend>
+      <div id="cats" class="checks"></div>
+    </fieldset>
+
+    <label for="brands">Uzman olduğunuz markalar</label>
+    <input id="brands" type="text" placeholder="Örn. Renault, Fiat, VW" maxlength="200">
+
+    <label for="note">Eklemek istedikleriniz</label>
+    <textarea id="note" maxlength="1000"></textarea>
+
+    <div class="hp" aria-hidden="true"><label for="website">Web sitesi</label><input id="website" type="text" tabindex="-1" autocomplete="off"></div>
+
+    <label class="check consent section"><input id="consent" type="checkbox" required> Bilgilerimin başvurumun değerlendirilmesi ve servisimin uygulamada gösterilmesi için işlenmesini kabul ediyorum.</label>
+
+    <div class="section"><button class="btn primary" type="submit">Başvur</button></div>
+    <div id="msg" class="msg hidden" role="status"></div>
+  </form>
+</main>
+<script src="/basvuru.js"></script>
+</body>
+</html>

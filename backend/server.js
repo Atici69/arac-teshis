@@ -1,14 +1,18 @@
-// Araç Teşhis backend'i — bağımlılıksız Node.js (v18+).
+// Araç Teşhis backend'i — bağımlılıksız Node.js (v22.13+, yerleşik SQLite için).
 // Görevleri:
 //   1) Gösterge paneli fotoğrafı / belirti / arıza kodu → yapay zekâ ile Türkçe açıklama
-//   2) Konuma göre yakın oto servisleri (Google Places)
+//   2) Konuma göre yakın oto servisleri (Google Places + panelden onaylanan servisler)
+//   3) Yönetim paneli (/admin), servis başvuru formu (/servis-basvuru), kullanım kayıtları
 // API anahtarları sadece burada durur, mobil uygulamaya asla konmaz.
 //
 // Çalıştırma:
-//   ANTHROPIC_API_KEY=... GOOGLE_MAPS_API_KEY=... node server.js
+//   ANTHROPIC_API_KEY=... GOOGLE_MAPS_API_KEY=... ADMIN_PASSWORD=... node server.js
 //   MOCK=1 node server.js     → anahtarsız, örnek cevaplarla (arayüz testi için)
 
 import http from 'node:http';
+
+import { handleAdmin, serveStatic } from './admin.js';
+import { makeStore, openDb } from './db.js';
 
 const PORT = Number(process.env.PORT || 8787);
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || '';
@@ -19,6 +23,15 @@ const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY || '';
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || '*';
 const MOCK = process.env.MOCK === '1';
 const MAX_BODY = 8 * 1024 * 1024; // 8 MB (fotoğraf için)
+
+// Panelde gösterilen TAHMİNİ maliyetler (ücretsiz kotalar düşülmeden), dolar.
+// Kendi faturanıza göre ayarlayın.
+const AI_PRICE_IN = Number(process.env.AI_PRICE_IN_PER_MTOK || 1); // Haiku giriş, milyon token başına
+const AI_PRICE_OUT = Number(process.env.AI_PRICE_OUT_PER_MTOK || 5); // Haiku çıkış
+const PLACES_SEARCH_USD = Number(process.env.PLACES_SEARCH_USD || 0.032); // Nearby/Text Search Pro, arama başına
+const PLACES_DETAILS_USD = Number(process.env.PLACES_DETAILS_USD || 0.02); // Place Details, servis başına
+
+export const store = makeStore(openDb(process.env.DB_PATH));
 
 // ------------------------------------------------------------------ yardımcılar
 
@@ -65,6 +78,7 @@ const detailsCache = new TtlCache(5000, 7 * DAY); // servis → telefon, açık/
 function send(res, status, data) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
+    'X-Content-Type-Options': 'nosniff',
     'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
     'Access-Control-Allow-Headers': 'Content-Type',
     'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
@@ -94,16 +108,23 @@ function readJson(req) {
   });
 }
 
-// Basit IP başına istek sınırı (yapay zekâ maliyetini korumak için)
+// Basit IP başına istek sınırı (10 dakikalık pencere). Yapay zekâ ve harita istekleri maliyetli
+// olduğu için sıkı; kullanım kayıtları ve geri bildirim için ayrı, geniş bir sınır var.
 const hits = new Map();
-const LIMIT = Number(process.env.RATE_LIMIT || 30); // 10 dakikada
-function rateLimit(req) {
-  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim();
+const LIMIT = Number(process.env.RATE_LIMIT || 30);
+const LIGHT_LIMIT = Number(process.env.RATE_LIMIT_LIGHT || 300);
+
+function clientIp(req) {
+  return (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim();
+}
+
+function rateLimit(req, bucket = 'main', limit = LIMIT) {
+  const key = `${bucket}|${clientIp(req)}`;
   const now = Date.now();
-  const list = (hits.get(ip) || []).filter((t) => now - t < 10 * 60 * 1000);
+  const list = (hits.get(key) || []).filter((t) => now - t < 10 * 60 * 1000);
   list.push(now);
-  hits.set(ip, list);
-  if (list.length > LIMIT) throw new HttpError(429, 'Çok fazla istek. Birkaç dakika sonra tekrar deneyin.');
+  hits.set(key, list);
+  if (list.length > limit) throw new HttpError(429, 'Çok fazla istek. Birkaç dakika sonra tekrar deneyin.');
 }
 
 function extractJson(text) {
@@ -167,6 +188,14 @@ async function askClaude(content, maxTokens = 1200) {
     throw new HttpError(502, 'Yapay zekâ servisine ulaşılamadı.');
   }
   const data = await r.json();
+  const inTok = data.usage?.input_tokens || 0;
+  const outTok = data.usage?.output_tokens || 0;
+  store.addUsage({
+    kind: 'ai',
+    inputTokens: inTok,
+    outputTokens: outTok,
+    costUsd: (inTok * AI_PRICE_IN + outTok * AI_PRICE_OUT) / 1e6,
+  });
   const text = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
   return extractJson(text);
 }
@@ -214,7 +243,10 @@ async function explainCode(body) {
   if (MOCK) return mockCode(code);
   const cacheKey = `${code}|${vehicle.toLowerCase()}`;
   const cached = codeCache.get(cacheKey);
-  if (cached) return cached;
+  if (cached) {
+    store.addUsage({ kind: 'ai', cached: true });
+    return cached;
+  }
   const j = await askClaude([
     {
       type: 'text',
@@ -285,6 +317,7 @@ async function fetchPlaces(category, lat, lng, radius) {
     console.error('Places hata', r.status, await r.text().catch(() => ''));
     throw new HttpError(502, 'Servis listesi alınamadı.');
   }
+  store.addUsage({ kind: 'places_search', costUsd: PLACES_SEARCH_USD });
   const data = await r.json();
   return (data.places || [])
     .filter((p) => p.id && p.location)
@@ -314,19 +347,51 @@ async function nearbyServices(body) {
   if (!raw) {
     raw = MOCK ? mockPlaces(lat, lng) : await fetchPlaces(category, lat, lng, radius);
     placesCache.set(key, raw);
+  } else {
+    store.addUsage({ kind: 'places_search', cached: true });
   }
-  const places = raw
-    .map((p) => ({ ...p, distanceKm: Math.round(distanceKm(lat, lng, p.lat, p.lng) * 10) / 10 }))
-    .filter((p) => p.distanceKm <= (radius / 1000) * 1.5)
-    .sort((a, b) => a.distanceKm - b.distanceKm);
+  const withDistance = (p) => ({ ...p, distanceKm: Math.round(distanceKm(lat, lng, p.lat, p.lng) * 10) / 10 });
+  const inRange = (p) => p.distanceKm <= (radius / 1000) * 1.5;
+
+  // Panelden onaylanan (anlaşmalı) servisler: kategoriye uyanlar listeye eklenir,
+  // "öne çıkan" işaretliler en üstte gösterilir.
+  const partners = store
+    .approvedServices()
+    .filter((s) => category === 'genel' || s.categories.includes(category) || s.categories.includes('genel'))
+    .map((s) => withDistance({
+      id: `partner_${s.id}`,
+      name: s.name,
+      address: [s.address, s.district, s.city].filter(Boolean).join(', '),
+      lat: s.lat,
+      lng: s.lng,
+      mapsUrl: null,
+      phone: s.phone || null,
+      partner: true,
+      featured: s.featured,
+    }))
+    .filter(inRange);
+
+  const google = raw.map(withDistance).filter(inRange);
+  const places = [...partners, ...google].sort(
+    (a, b) => (b.featured === true) - (a.featured === true) || a.distanceKm - b.distanceKm,
+  );
   return { places };
 }
 
 async function serviceDetails(body) {
   const id = String(body.id || '');
+  const partner = id.match(/^partner_(\d+)$/);
+  if (partner) {
+    const s = store.approvedServices().find((x) => x.id === Number(partner[1]));
+    if (!s) throw new HttpError(404, 'Servis bulunamadı.');
+    return { phone: s.phone || null, openNow: null, rating: null };
+  }
   if (!/^[A-Za-z0-9_-]{10,300}$/.test(id)) throw new HttpError(400, 'Geçersiz servis.');
   const cached = detailsCache.get(id);
-  if (cached) return cached;
+  if (cached) {
+    store.addUsage({ kind: 'places_details', cached: true });
+    return cached;
+  }
   let result;
   if (MOCK) {
     result = mockDetails(id);
@@ -342,6 +407,7 @@ async function serviceDetails(body) {
       console.error('Place Details hata', r.status, await r.text().catch(() => ''));
       throw new HttpError(502, 'Servis bilgisi alınamadı.');
     }
+    store.addUsage({ kind: 'places_details', costUsd: PLACES_DETAILS_USD });
     const p = await r.json();
     result = {
       phone: p.nationalPhoneNumber || null,
@@ -394,12 +460,81 @@ function mockDetails(id) {
 
 // ------------------------------------------------------------------ sunucu
 
+// ------------------------------------------------------------------ kayıt uçları
+
+const EVENT_TYPES = new Set([
+  'app_open', 'scan', 'photo_analysis', 'symptom_analysis', 'code_lookup',
+  'service_search', 'service_contact', 'shop_open', 'adapter_connect',
+]);
+const DEVICE_RE = /^[A-Za-z0-9-]{8,64}$/;
+const CODE_RE = /^[PCBU][0-3][0-9A-F]{3}$/;
+
+/** Uygulamadan gelen anonim kullanım olayları. Kişisel veri tutulmaz. */
+function recordEvents(body) {
+  const device = DEVICE_RE.test(String(body.device || '')) ? body.device : null;
+  const platform = ['android', 'ios', 'web'].includes(body.platform) ? body.platform : null;
+  const list = Array.isArray(body.events) ? body.events.slice(0, 20) : [];
+  let n = 0;
+  for (const e of list) {
+    if (!EVENT_TYPES.has(e?.type)) continue;
+    const code = CODE_RE.test(String(e.code || '').toUpperCase()) ? String(e.code).toUpperCase() : null;
+    const category = CATEGORIES.has(e.category) ? e.category : null;
+    store.addEvent({ type: e.type, device, platform, code, category });
+    n++;
+  }
+  return { ok: true, saved: n };
+}
+
+function recordFeedback(body) {
+  const kind = ['code', 'photo', 'symptom', 'app'].includes(body.kind) ? body.kind : null;
+  if (!kind) throw new HttpError(400, 'Geçersiz geri bildirim.');
+  const helpful = body.helpful === true ? true : body.helpful === false ? false : null;
+  const comment = String(body.comment || '').trim();
+  if (helpful === null && !comment) throw new HttpError(400, 'Boş geri bildirim.');
+  const code = CODE_RE.test(String(body.code || '').toUpperCase()) ? String(body.code).toUpperCase() : null;
+  const device = DEVICE_RE.test(String(body.device || '')) ? body.device : null;
+  const id = store.addFeedback({ device, kind, code, helpful, comment });
+  return { ok: true, id: Number(id) };
+}
+
+/** Servislerin kendi başvurusu (web formu). Panelde onaylanınca uygulamada görünür. */
+function serviceApplication(body) {
+  const name = String(body.name || '').trim();
+  const phone = String(body.phone || '').replace(/[^\d+ ]/g, '').trim();
+  if (name.length < 2) throw new HttpError(400, 'Servis adını yazın.');
+  if (phone.replace(/\D/g, '').length < 10) throw new HttpError(400, 'Geçerli bir telefon numarası yazın.');
+  if (body.website) return { ok: true }; // bot tuzağı: gizli alan dolu geldiyse kaydetme
+  const cats = (Array.isArray(body.categories) ? body.categories : [])
+    .filter((c) => CATEGORIES.has(c))
+    .slice(0, 10);
+  const lat = Number(body.lat);
+  const lng = Number(body.lng);
+  const hasLoc = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  store.addService({
+    name,
+    phone,
+    contactName: body.contactName,
+    address: body.address,
+    city: body.city,
+    district: body.district,
+    brands: body.brands,
+    note: body.note,
+    categories: cats.length ? cats.join(',') : 'genel',
+    lat: hasLoc ? lat : null,
+    lng: hasLoc ? lng : null,
+  });
+  return { ok: true };
+}
+
 const routes = {
   '/api/analyze-photo': analyzePhoto,
   '/api/analyze-symptom': analyzeSymptom,
   '/api/explain-code': explainCode,
   '/api/services': nearbyServices,
   '/api/service-details': serviceDetails,
+  '/api/events': recordEvents,
+  '/api/feedback': recordFeedback,
+  '/api/service-applications': serviceApplication,
 };
 
 export const server = http.createServer(async (req, res) => {
@@ -412,9 +547,19 @@ export const server = http.createServer(async (req, res) => {
       model: ANTHROPIC_MODEL,
       cache: { codes: codeCache.hits, places: placesCache.hits, details: detailsCache.hits },
     });
+    if (path === '/admin' || path.startsWith('/admin/')) {
+      const ip = clientIp(req);
+      if (await handleAdmin(req, res, path, { store, readJson, ip })) return;
+    }
+    if (req.method === 'GET' && (path === '/servis-basvuru' || path === '/servis-basvuru/')) {
+      return serveStatic(res, 'servis-basvuru.html');
+    }
+    if (req.method === 'GET' && path === '/basvuru.js') return serveStatic(res, 'basvuru.js');
+    if (req.method === 'GET' && path === '/style.css') return serveStatic(res, 'style.css');
     const handler = routes[path];
     if (!handler || req.method !== 'POST') throw new HttpError(404, 'Bulunamadı.');
-    rateLimit(req);
+    const light = path === '/api/events' || path === '/api/feedback';
+    rateLimit(req, light ? 'light' : 'main', light ? LIGHT_LIMIT : LIMIT);
     const body = await readJson(req);
     send(res, 200, await handler(body));
   } catch (e) {

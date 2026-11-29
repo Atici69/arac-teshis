@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Araç Teşhis — Yönetim Paneli</title>
+<link rel="stylesheet" href="/admin/style.css">
+</head>
+<body>
+
+<main id="login" class="wrap hidden">
+  <div class="panel login">
+    <h1>Yönetim Paneli</h1>
+    <p class="muted small">Araç Teşhis</p>
+    <form id="login-form">
+      <label for="password">Şifre</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <div class="section"><button class="btn primary" type="submit">Giriş yap</button></div>
+      <div id="login-msg" class="msg err hidden" role="alert"></div>
+    </form>
+  </div>
+</main>
+
+<main id="app" class="wrap hidden">
+  <div class="topbar">
+    <h1>Araç Teşhis · Yönetim</h1>
+    <div class="row">
+      <nav class="tabs" role="tablist" aria-label="Bölümler">
+        <button class="tab" role="tab" data-tab="summary" aria-selected="true">Özet</button>
+        <button class="tab" role="tab" data-tab="services" aria-selected="false">Servisler<span id="badge-services" class="badge hidden"></span></button>
+        <button class="tab" role="tab" data-tab="feedback" aria-selected="false">Geri bildirim<span id="badge-feedback" class="badge hidden"></span></button>
+      </nav>
+      <button id="logout" class="btn small" type="button">Çıkış</button>
+    </div>
+  </div>
+
+  <!-- ÖZET -->
+  <section id="tab-summary" role="tabpanel">
+    <div class="row">
+      <label for="days" class="small">Dönem</label>
+      <select id="days" class="grow">
+        <option value="7">Son 7 gün</option>
+        <option value="30" selected>Son 30 gün</option>
+        <option value="90">Son 90 gün</option>
+      </select>
+    </div>
+    <div id="kpis" class="grid kpis section"></div>
+    <div class="panel chart">
+      <h2>Günlük aktif kullanıcı</h2>
+      <div id="chart"></div>
+    </div>
+    <div class="grid two section">
+      <div class="panel">
+        <h2>En çok görülen arıza kodları</h2>
+        <div class="table-wrap"><table id="top-codes"></table></div>
+      </div>
+      <div class="panel">
+        <h2>Tahmini maliyet</h2>
+        <div class="table-wrap"><table id="costs"></table></div>
+        <p class="muted small">Ücretsiz kotalar düşülmeden hesaplanır; gerçek tutar faturada daha düşük olabilir. "Önbellek" sütunu tekrar ücretlenmeyen istekleri gösterir.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SERVİSLER -->
+  <section id="tab-services" role="tabpanel" class="hidden">
+    <div class="row">
+      <div class="tabs" id="svc-filter">
+        <button class="tab" data-status="pending" aria-selected="true">Onay bekleyen</button>
+        <button class="tab" data-status="approved" aria-selected="false">Onaylı</button>
+        <button class="tab" data-status="rejected" aria-selected="false">Reddedilen</button>
+      </div>
+      <button id="svc-add-toggle" class="btn primary" type="button">Servis ekle</button>
+    </div>
+    <p class="muted small">Başvuru formu: <a id="apply-link" href="/servis-basvuru" target="_blank" rel="noopener">/servis-basvuru</a> · Servislerin uygulamada görünmesi için onaylı olması ve konumunun girilmesi gerekir.</p>
+
+    <form id="svc-add" class="panel hidden">
+      <h2>Yeni servis</h2>
+      <div class="grid two">
+        <div><label for="a-name">Servis adı</label><input id="a-name" type="text" required></div>
+        <div><label for="a-phone">Telefon</label><input id="a-phone" type="tel"></div>
+        <div><label for="a-city">İl</label><input id="a-city" type="text"></div>
+        <div><label for="a-district">İlçe</label><input id="a-district" type="text"></div>
+      </div>
+      <label for="a-address">Adres</label><input id="a-address" type="text">
+      <label for="a-loc">Konum (Google Haritalar'dan "41.0123, 28.9876" biçiminde yapıştırın)</label><input id="a-loc" type="text" placeholder="41.0123, 28.9876">
+      <label>Uzmanlık</label><div id="a-cats" class="checks"></div>
+      <label class="check section"><input id="a-featured" type="checkbox"> Öne çıkar (listede en üstte)</label>
+      <div class="section"><button class="btn primary" type="submit">Kaydet</button></div>
+      <div id="svc-add-msg" class="msg hidden" role="status"></div>
+    </form>
+
+    <div id="svc-list" class="section"></div>
+  </section>
+
+  <!-- GERİ BİLDİRİM -->
+  <section id="tab-feedback" role="tabpanel" class="hidden">
+    <div class="tabs" id="fb-filter">
+      <button class="tab" data-status="new" aria-selected="true">Yeni</button>
+      <button class="tab" data-status="done" aria-selected="false">Tamamlanan</button>
+      <button class="tab" data-status="" aria-selected="false">Tümü</button>
+    </div>
+    <div id="fb-list" class="section"></div>
+  </section>
+</main>
+
+<script src="/admin/admin.js"></script>
+</body>
+</html>

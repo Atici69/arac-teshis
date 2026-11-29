@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../obd/obd_service.dart';
+import '../services/telemetry.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
@@ -42,7 +43,10 @@ class _ConnectSheetState extends State<_ConnectSheet> {
   Future<void> _connect(FoundAdapter a) async {
     final ok = await obd.connect(a);
     if (!mounted) return;
-    if (ok) Navigator.pop(context, true);
+    if (ok) {
+      Telemetry.instance.track('adapter_connect');
+      Navigator.pop(context, true);
+    }
   }
 
   @override

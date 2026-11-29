@@ -3,8 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Araç Teşhis uygulaması için yapay zekâ ve yakın servis backend'i (bağımlılıksız).",
-  "engines": { "node": ">=18" },
+  "description": "Araç Teşhis: yapay zekâ, yakın servis, yönetim paneli ve servis başvuru formu (bağımlılıksız).",
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "start": "node server.js",
     "mock": "MOCK=1 node server.js",

@@ -40,10 +40,13 @@ jobs:
       - run: docker build -t arac-teshis-api backend
       - name: İmajı çalıştır ve sağlık kontrolü yap
         run: |
-          docker run -d --name api -p 8787:8787 -e MOCK=1 arac-teshis-api
+          docker run -d --name api -p 8787:8787 -e MOCK=1 -e ADMIN_PASSWORD=ci-panel-sifresi arac-teshis-api
           for i in $(seq 1 20); do curl -fs localhost:8787/health && break; sleep 1; done
           curl -fs localhost:8787/health | grep '"ok":true'
           curl -fs -X POST localhost:8787/api/explain-code -H 'Content-Type: application/json' -d '{"code":"P0420"}'
+          curl -fs localhost:8787/admin | grep -q 'Yönetim Paneli'
+          curl -fs localhost:8787/servis-basvuru | grep -q 'Servisinizi'
+          curl -fs -X POST localhost:8787/api/events -H 'Content-Type: application/json' -d '{"device":"ci-cihaz-0001","events":[{"type":"app_open"}]}' | grep -q '"saved":1'
           docker logs api
 
   android-web:

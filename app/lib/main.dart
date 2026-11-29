@@ -4,9 +4,12 @@ import 'screens/home_screen.dart';
 import 'screens/live_data_screen.dart';
 import 'screens/scan_screen.dart';
 import 'screens/services_screen.dart';
+import 'services/telemetry.dart';
 import 'theme.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  Telemetry.instance.track('app_open');
   runApp(const AracTeshisApp());
 }
 

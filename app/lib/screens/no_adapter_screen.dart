@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../services/api_client.dart';
+import '../services/telemetry.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'diagnosis_result_screen.dart';
@@ -59,6 +60,7 @@ class _PhotoTabState extends State<_PhotoTab> {
       final bytes = await file.readAsBytes();
       final mime = file.mimeType ?? (file.name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg');
       final result = await ApiClient.instance.analyzeDashboardPhoto(bytes, mime);
+      Telemetry.instance.track('photo_analysis', category: result.serviceCategory);
       if (!mounted) return;
       Navigator.push(context, MaterialPageRoute(
         builder: (_) => DiagnosisResultScreen(result: result, fromPhoto: true),
@@ -210,6 +212,7 @@ class _SymptomTabState extends State<_SymptomTab> {
         text,
         vehicle: _vehicle.text.trim().isEmpty ? null : _vehicle.text.trim(),
       );
+      Telemetry.instance.track('symptom_analysis', category: r.serviceCategory);
       if (!mounted) return;
       Navigator.push(context, MaterialPageRoute(builder: (_) => DiagnosisResultScreen(result: r)));
     } catch (e) {

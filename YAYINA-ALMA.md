@@ -36,13 +36,18 @@ Toplam süre: yaklaşık 20 dakika. Gerekenler:
 1. **render.com** → **GitHub ile giriş yap** → `Atici69/arac-teshis` deposuna erişim ver.
 2. **New › Blueprint** → `arac-teshis` deposunu seç. Render, depodaki `render.yaml`
    dosyasını okuyup `arac-teshis-api` servisini hazırlar.
-3. Sorulan iki alana anahtarları yapıştır:
+3. Sorulan alanları doldur:
    - `ANTHROPIC_API_KEY` → 1. adımdaki anahtar
    - `GOOGLE_MAPS_API_KEY` → 2. adımdaki anahtar
+   - `ADMIN_PASSWORD` → yönetim paneli şifresi, en az 10 karakter (kimseyle paylaşma)
 4. **Apply** → kurulum 2–3 dakika sürer.
 5. Servis adresi şuna benzer: `https://arac-teshis-api.onrender.com`
    Tarayıcıda `https://arac-teshis-api.onrender.com/health` aç → `{"ok":true,"mock":false}` görmelisin.
 
+> **Önemli:** Render'ın ücretsiz planında disk kalıcı değildir. Panel verileri (onaylanan servisler,
+> geri bildirimler, istatistikler) her yeniden kurulumda silinir. Kalıcı kullanım için aşağıdaki
+> "Kendi sunucunda (VPS)" yolunu (Natro) kullan.
+>
 > Ücretsiz planda servis 15 dakika boşta kalınca uyur; uyandıktan sonraki ilk istek
 > yaklaşık 1 dakika sürer. Kullanıcıya açmadan önce ücretli plana (Starter) geçmen önerilir.
 
@@ -77,11 +82,18 @@ backend'ini senin adına kullanamaz.
 git clone https://github.com/Atici69/arac-teshis && cd arac-teshis
 docker build -t arac-teshis-api backend
 docker run -d --restart unless-stopped -p 8787:8787 \
+  -v arac-teshis-data:/app/data \
   -e ANTHROPIC_API_KEY=sk-ant-... -e GOOGLE_MAPS_API_KEY=AIza... \
+  -e ADMIN_PASSWORD='en-az-10-karakterlik-sifre' \
+  -e ADMIN_SESSION_SECRET="$(openssl rand -hex 32)" \
   --name arac-teshis-api arac-teshis-api
 ```
 
-Önüne HTTPS için Caddy veya Nginx koy (iPhone `http://` adreslere bağlanmaz).
+`-v arac-teshis-data:/app/data` veritabanını kalıcı tutar; güncelleme yaparken konteyneri silip yeniden
+kursan da veriler kalır. Yedek: `docker run --rm -v arac-teshis-data:/d -v "$PWD":/b alpine cp /d/arac-teshis.db /b/`
+
+Önüne HTTPS için Caddy veya Nginx koy (iPhone `http://` adreslere bağlanmaz). Yönetim paneli de HTTPS
+üzerinden açılmalı: `https://api.senin-alanin.com/admin`.
 
 ## Sorun giderme
 
@@ -91,6 +103,8 @@ docker run -d --restart unless-stopped -p 8787:8787 \
 | "Yapay zekâ servisi yapılandırılmamış" | `ANTHROPIC_API_KEY` girilmemiş |
 | "Servis arama yapılandırılmamış" | `GOOGLE_MAPS_API_KEY` girilmemiş |
 | "Servis listesi alınamadı" | Places API (New) açık değil veya anahtar kısıtlaması yanlış |
+| `/admin` "Yönetim paneli kapalı" diyor | `ADMIN_PASSWORD` tanımlı değil ya da 10 karakterden kısa |
+| Onayladığım servis uygulamada çıkmıyor | Panelde servise konum girilmemiş ya da seçilen uzmanlık kategorisi aramayla uyuşmuyor |
 | "Çok fazla istek" | IP başına 10 dakikada 30 istek sınırı; `RATE_LIMIT` ile değiştirilebilir |
 
 Hata ayrıntıları Render'da servis › **Logs** sekmesinde görünür.

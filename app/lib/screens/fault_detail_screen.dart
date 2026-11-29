@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../obd/dtc_database.dart';
 import '../obd/models.dart';
 import '../services/api_client.dart';
+import '../services/telemetry.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/feedback_bar.dart';
 import 'services_screen.dart';
 
 /// Tek bir arıza kodunun ayrıntısı. Kod yerel veritabanında yoksa yapay zekâdan açıklama istenir.
@@ -24,6 +26,7 @@ class _FaultDetailScreenState extends State<FaultDetailScreen> {
   @override
   void initState() {
     super.initState();
+    Telemetry.instance.track('code_lookup', code: widget.code);
     if (!isKnownDtc(widget.code)) _askAi();
   }
 
@@ -112,6 +115,8 @@ class _FaultDetailScreenState extends State<FaultDetailScreen> {
             Text('Sistem: ${info.system}', style: const TextStyle(fontSize: 13, color: AppColors.muted)),
             const SizedBox(height: 12),
             const DisclaimerText(),
+            const SizedBox(height: 16),
+            FeedbackBar(kind: 'code', code: info.code),
             const SizedBox(height: 20),
             FilledButton.icon(
               icon: const Icon(Icons.place_outlined),

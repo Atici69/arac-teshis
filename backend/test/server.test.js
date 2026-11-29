@@ -1,6 +1,8 @@
 // MOCK modunda uç noktaları dener: node --test test/
 process.env.MOCK = '1';
 process.env.RATE_LIMIT = '1000';
+process.env.DB_PATH = ':memory:';
+process.env.ADMIN_PASSWORD = 'test-sifresi-123';
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -103,4 +105,108 @@ test('geçersiz konum', async () => {
 
 test('bilinmeyen yol', async () => {
   assert.equal((await post('/api/yok', {})).status, 404);
+});
+
+// ------------------------------------------------------------------ kayıtlar ve panel
+
+const admin = (path, { method = 'GET', body, cookie, header = true } = {}) =>
+  fetch(base + '/admin/api/' + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(header ? { 'X-Admin': '1' } : {}), ...(cookie ? { Cookie: cookie } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+
+async function login() {
+  const r = await admin('login', { method: 'POST', body: { password: 'test-sifresi-123' } });
+  assert.equal(r.status, 200);
+  const c = r.headers.get('set-cookie');
+  assert.match(c, /HttpOnly/);
+  assert.match(c, /SameSite=Strict/);
+  return c.split(';')[0];
+}
+
+test('olaylar kaydedilir, geçersizler atlanır', async () => {
+  const r = await post('/api/events', {
+    device: 'test-cihaz-0001', platform: 'android',
+    events: [{ type: 'app_open' }, { type: 'code_lookup', code: 'p0420' }, { type: 'kotu_tip' }],
+  });
+  assert.equal((await r.json()).saved, 2);
+});
+
+test('geri bildirim: boş olan reddedilir, dolu olan kaydedilir', async () => {
+  assert.equal((await post('/api/feedback', { kind: 'code' })).status, 400);
+  const r = await post('/api/feedback', { kind: 'code', code: 'P0420', helpful: false, comment: 'Sorun lambda sensörüymüş' });
+  assert.equal(r.status, 200);
+});
+
+test('panel: şifresiz erişilemez, yanlış şifre reddedilir', async () => {
+  assert.equal((await admin('summary')).status, 401);
+  assert.equal((await admin('login', { method: 'POST', body: { password: 'yanlis' } })).status, 401);
+});
+
+test('panel: X-Admin başlığı olmadan değişiklik yapılamaz (CSRF)', async () => {
+  const cookie = await login();
+  assert.equal((await admin('services', { method: 'POST', body: { name: 'X' }, cookie, header: false })).status, 403);
+});
+
+test('panel sayfası ve başvuru formu güvenlik başlıklarıyla sunulur', async () => {
+  const r = await fetch(base + '/admin');
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-security-policy'), /default-src 'self'/);
+  assert.equal(r.headers.get('access-control-allow-origin'), null);
+  const f = await fetch(base + '/servis-basvuru');
+  assert.equal(f.status, 200);
+  assert.match(await f.text(), /Servisinizi/);
+});
+
+test('servis başvurusu → panelde onay → uygulamada öne çıkan olarak görünür', async () => {
+  const bad = await post('/api/service-applications', { name: 'A', phone: '12' });
+  assert.equal(bad.status, 400);
+  const ok = await post('/api/service-applications', {
+    name: 'Usta Oto DPF', phone: '0532 000 00 00', city: 'İstanbul', categories: ['dpf', 'kotu'], lat: 41.0, lng: 29.0,
+  });
+  assert.equal(ok.status, 200);
+
+  const cookie = await login();
+  const pending = (await (await admin('services?status=pending', { cookie })).json()).services;
+  const svc = pending.find((s) => s.name === 'Usta Oto DPF');
+  assert.ok(svc);
+  assert.deepEqual(svc.categories, ['dpf']);
+
+  // Onaylanmadan uygulamada görünmez
+  let places = (await (await post('/api/services', { lat: 41.001, lng: 29.001, category: 'dpf' })).json()).places;
+  assert.ok(!places.some((p) => p.partner));
+
+  assert.equal((await admin('services/' + svc.id, { method: 'PATCH', body: { status: 'approved', featured: true }, cookie })).status, 200);
+  places = (await (await post('/api/services', { lat: 41.001, lng: 29.001, category: 'dpf' })).json()).places;
+  assert.equal(places[0].name, 'Usta Oto DPF');
+  assert.equal(places[0].featured, true);
+  assert.equal(places[0].phone, '0532 000 00 00');
+
+  // Farklı kategoride görünmez
+  places = (await (await post('/api/services', { lat: 41.001, lng: 29.001, category: 'sanziman' })).json()).places;
+  assert.ok(!places.some((p) => p.partner));
+
+  // Anlaşmalı servisin ayrıntısı Google'a gitmeden döner
+  const d = await (await post('/api/service-details', { id: places.length ? 'partner_' + svc.id : 'partner_' + svc.id })).json();
+  assert.equal(d.phone, '0532 000 00 00');
+});
+
+test('panel özeti olayları, geri bildirimi ve servisleri sayar', async () => {
+  const cookie = await login();
+  const s = await (await admin('summary?days=7', { cookie })).json();
+  assert.ok(s.users.today >= 1);
+  assert.ok(s.topCodes.some((c) => c.code === 'P0420'));
+  assert.ok(s.feedback.no >= 1);
+  assert.ok(s.services.approved >= 1);
+  assert.ok(s.costs.some((c) => c.kind === 'places_search'));
+});
+
+test('panel: geri bildirim tamamlandı olarak işaretlenir', async () => {
+  const cookie = await login();
+  const list = (await (await admin('feedback?status=new', { cookie })).json()).feedback;
+  assert.ok(list.length >= 1);
+  assert.equal((await admin('feedback/' + list[0].id, { method: 'PATCH', body: { status: 'done' }, cookie })).status, 200);
+  const after = (await (await admin('feedback?status=new', { cookie })).json()).feedback;
+  assert.equal(after.length, list.length - 1);
 });

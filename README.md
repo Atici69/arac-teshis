@@ -53,12 +53,12 @@ Backend adresini **Settings › Secrets and variables › Actions › Variables*
 
 ## 1. Backend'i çalıştır
 
-Node.js 18 veya üstü yeterli, `npm install` gerekmez.
+Node.js 22.13 veya üstü gerekli (yerleşik SQLite için), `npm install` gerekmez.
 
 ```bash
 cd backend
 npm run mock          # anahtarsız, örnek cevaplarla — arayüzü denemek için
-npm test              # 9 test
+npm test              # 23 test
 ```
 
 Gerçek kullanım:
@@ -78,6 +78,10 @@ node server.js
 | `ALLOWED_ORIGIN` | Web sürümünün adresi (CORS). Varsayılan `*` |
 | `RATE_LIMIT` | IP başına 10 dakikada istek sınırı. Varsayılan 30 |
 | `PORT` | Varsayılan 8787 |
+| `ADMIN_PASSWORD` | Yönetim paneli şifresi (en az 10 karakter). Tanımlı değilse panel kapalıdır |
+| `ADMIN_SESSION_SECRET` | Panel oturum anahtarı. Verilmezse her açılışta yenisi üretilir (yeniden giriş gerekir) |
+| `DB_PATH` | Veritabanı dosyası. Varsayılan `./data/arac-teshis.db` (Docker'da `/app/data/…`) |
+| `RATE_LIMIT_LIGHT` | Kullanım kaydı ve geri bildirim için IP başına 10 dakikalık sınır. Varsayılan 300 |
 
 Uç noktalar (hepsi `POST`, JSON): `/api/analyze-photo`, `/api/analyze-symptom`, `/api/service-details`,
 `/api/explain-code`, `/api/services`, ayrıca `GET /health`.
@@ -90,6 +94,23 @@ dokununca o tek servis için istenir. Önbellek isabetleri `GET /health` cevabı
 Yayına alma adımları (Render, Railway, kendi sunucun): **[YAYINA-ALMA.md](YAYINA-ALMA.md)**
 
 Tüm markalar ve detaylı teşhis analizi: **[docs/ANALIZ-tum-markalar.md](docs/ANALIZ-tum-markalar.md)**
+
+## Yönetim paneli
+
+Backend ile birlikte gelir, ayrı kurulum gerekmez: `https://<sunucu>/admin` (şifre `ADMIN_PASSWORD`).
+
+| Bölüm | Ne var |
+|---|---|
+| Özet | Bugün / 7 gün / dönem aktif kullanıcı, günlük grafik, tarama ve analiz sayıları, servisle iletişim, en çok görülen arıza kodları, tahmini yapay zekâ ve Google maliyeti, "işe yaradı" oranı |
+| Servisler | Başvuruları onaylama / reddetme, konum girme, öne çıkarma, panelden servis ekleme |
+| Geri bildirim | Kullanıcıların "işine yaradı mı" cevapları ve yorumları |
+
+Servislerin kendi başvurusu için herkese açık form: `https://<sunucu>/servis-basvuru` — bu bağlantıyı
+ustalara WhatsApp'tan gönderebilirsin. Onaylanan ve konumu girilen servisler uygulamadaki listede
+görünür; "öne çıkan" işaretliler en üstte ve "ÖNERİLEN" etiketiyle.
+
+Uygulama anonim kullanım kaydı gönderir: rastgele bir cihaz kimliği, platform, olay türü ve varsa arıza
+kodu ya da servis kategorisi. Ad, telefon, konum gibi kişisel veri gönderilmez.
 
 ## 2. Flutter uygulamasını kur
 

@@ -20,6 +20,8 @@ dependencies:
   url_launcher: ^6.3.0
   # Backend çağrıları
   http: ^1.2.2
+  # Anonim cihaz kimliğini saklamak için (yönetim paneli istatistikleri)
+  shared_preferences: ^2.3.2
 
 dev_dependencies:
   flutter_test:

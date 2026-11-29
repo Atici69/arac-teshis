@@ -55,6 +55,12 @@ class ServicePlace {
   final double? rating;
   final String? mapsUrl;
 
+  /// Yönetim panelinden onaylanmış (anlaşmalı) servis
+  final bool partner;
+
+  /// Panelde "öne çıkar" işaretli; listede en üstte
+  final bool featured;
+
   const ServicePlace({
     required this.id,
     required this.name,
@@ -66,6 +72,8 @@ class ServicePlace {
     this.openNow,
     this.rating,
     this.mapsUrl,
+    this.partner = false,
+    this.featured = false,
   });
 
   factory ServicePlace.fromJson(Map<String, dynamic> j) => ServicePlace(
@@ -79,6 +87,8 @@ class ServicePlace {
         openNow: j['openNow'] as bool?,
         rating: (j['rating'] as num?)?.toDouble(),
         mapsUrl: j['mapsUrl'] as String?,
+        partner: j['partner'] as bool? ?? false,
+        featured: j['featured'] as bool? ?? false,
       );
 }
 
@@ -168,6 +178,27 @@ class ApiClient {
     return [
       for (final p in (data['places'] as List? ?? const [])) ServicePlace.fromJson(p as Map<String, dynamic>)
     ];
+  }
+
+  /// Anonim kullanım olaylarını gönderir (Telemetry kullanır).
+  Future<void> sendEvents(String device, String platform, List<Map<String, String>> events) async {
+    await _post('/api/events', {'device': device, 'platform': platform, 'events': events});
+  }
+
+  Future<void> sendFeedback({
+    required String device,
+    required String kind,
+    String? code,
+    bool? helpful,
+    String? comment,
+  }) async {
+    await _post('/api/feedback', {
+      'device': device,
+      'kind': kind,
+      'code': code,
+      'helpful': helpful,
+      'comment': comment,
+    });
   }
 
   Future<ServiceDetails> serviceDetails(String id) async {
