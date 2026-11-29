@@ -47,3 +47,15 @@
 
 ## Kapsam notu
 Bu doküman geliştirme kapsamını kaydeder; tek başına çalışan ürün kataloğu, ödeme veya pazar yeri kurulduğu anlamına gelmez. Uygulama kodu adım adım geliştirilecek ve test edilecektir.
+
+
+## Merkezi marka-model araç kataloğu ve kayıt ekranı (yeni gereksinim)
+- Uygulamada tek bir merkezi araç kataloğu bulunur; kullanıcı kayıt olurken “Araç ekle” adımında marka arar/seçer, ardından model, model yılı, kasa, motor/yakıt ve gerekiyorsa motor kodu/şanzıman seçeneklerini kademeli olarak seçer.
+- Örnek seçimler: Mercedes-Benz → E-Serisi → E 200; BMW → 3 Serisi → 320; Fiat → Albea. Ticari adlar, kasa kodları, motor varyantları ve üretim yılı aralıkları ayrı kayıtlarla tutulur; yalnızca “E200” veya “320” metnine göre eşleştirme yapılmaz.
+- “Tüm marka ve modeller” hedefi, elle yazılmış sabit bir listeyle değil, lisanslı/güvenilir ve güncellenebilir araç veri sağlayıcısından alınan katalogla karşılanır. Veri sağlayıcısının Türkiye araç parkını, model yıllarını, motor/kasa varyantlarını ve kullanım/yeniden dağıtım lisansını kapsadığı doğrulanmadan katalog eksiksiz diye sunulmaz.
+- Katalog verisi normalize edilir: marka → model ailesi → model/nesil/kasa → model yılı/üretim aralığı → motor/yakıt/hacim/güç/kod → şanzıman ve gerekli donanım ayrıntıları. Aynı aracın farklı isimleri için eşanlamlı/alternatif adlar tutulur.
+- Araç seçimi arama destekli ve telefon ekranına uygun olur. Kullanıcı “BMW 320” yazdığında sonuçlar yıl ve motor seçeneklerine ayrılır; kullanıcı doğru varyantı seçmeden parça uyumluluğu kesinleştirilmez.
+- Bir kullanıcı hesabına birden fazla araç eklenebilir; varsayılan araç seçilebilir, araç bilgileri sonradan düzenlenebilir/silinebilir. Araç bilgisi, kullanıcı hesabından ayrı bir araç kaydı olarak tutulur.
+- İlk kayıt sırasında araç eklemek atlanabilir; sonradan profilim/araçlarım bölümünden eklenebilir. VIN/şasi numarası opsiyonel kalır ve yalnızca katalog eşleştirmesini iyileştirmek için açıkça açıklanarak istenir.
+- Yönetim panelinde katalog sağlayıcısı, son senkronizasyon tarihi, veri sürümü, başarısız içe aktarımlar ve eksik varyantlar izlenir. Katalog güncellemesi mevcut araç kayıtlarını bozmadan sürümlü ve denetlenebilir yapılır.
+- Katalog sağlayıcısı seçilene kadar yalnızca örnek/test verisi kullanılır; bu örnekler tüm araçları kapsıyormuş gibi gösterilmez. Marka-model kataloğu ile parça fitment kataloğu ayrı veri kümeleridir: bir aracın listede bulunması, belirli bir parçanın o araca uyduğunu kanıtlamaz.
