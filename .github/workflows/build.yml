@@ -77,16 +77,18 @@ jobs:
       - name: Testler
         run: flutter test
       - name: APK derle
-        run: flutter build apk --release $DEFINES
+        run: |
+          flutter build apk --release $DEFINES
+          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Gostergem.apk
       - name: Web derle
         run: flutter build web --release $DEFINES
       - uses: actions/upload-artifact@v4
         with:
-          name: arac-teshis-android-apk
-          path: app/build/app/outputs/flutter-apk/app-release.apk
+          name: Gostergem-android-apk
+          path: app/build/app/outputs/flutter-apk/Gostergem.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: arac-teshis-web
+          name: Gostergem-web
           path: app/build/web
 
   ios:
@@ -112,8 +114,8 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/
-          zip -qr arac-teshis-unsigned.ipa Payload
+          zip -qr Gostergem-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: arac-teshis-ios-unsigned
-          path: app/arac-teshis-unsigned.ipa
+          name: Gostergem-ios-unsigned
+          path: app/Gostergem-unsigned.ipa

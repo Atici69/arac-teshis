@@ -94,7 +94,45 @@ def patch_ios():
         podfile.write_text(p, encoding="utf-8")
 
 
+APP_NAME = "Göstergem"
+
+
+def patch_app_name():
+    """Telefonda ve tarayıcıda görünen uygulama adı: proje adı (arac_teshis) yerine Göstergem."""
+    m = ROOT / "android/app/src/main/AndroidManifest.xml"
+    if m.exists():
+        s = m.read_text(encoding="utf-8")
+        s2 = re.sub(r'android:label="[^"]*"', f'android:label="{APP_NAME}"', s, count=1)
+        if s2 != s:
+            m.write_text(s2, encoding="utf-8")
+            print("Android: uygulama adı Göstergem")
+    plist = ROOT / "ios/Runner/Info.plist"
+    if plist.exists():
+        s = plist.read_text(encoding="utf-8")
+        s2 = re.sub(r"(<key>CFBundleDisplayName</key>\s*<string>)[^<]*(</string>)", rf"\g<1>{APP_NAME}\g<2>", s, count=1)
+        s2 = re.sub(r"(<key>CFBundleName</key>\s*<string>)[^<]*(</string>)", rf"\g<1>{APP_NAME}\g<2>", s2, count=1)
+        if s2 != s:
+            plist.write_text(s2, encoding="utf-8")
+            print("iOS: uygulama adı Göstergem")
+    index = ROOT / "web/index.html"
+    if index.exists():
+        s = index.read_text(encoding="utf-8")
+        s2 = re.sub(r"<title>[^<]*</title>", f"<title>{APP_NAME}</title>", s, count=1)
+        s2 = re.sub(r'(name="apple-mobile-web-app-title" content=")[^"]*"', rf'\g<1>{APP_NAME}"', s2, count=1)
+        if s2 != s:
+            index.write_text(s2, encoding="utf-8")
+            print("Web: sayfa başlığı Göstergem")
+    manifest = ROOT / "web/manifest.json"
+    if manifest.exists():
+        s = manifest.read_text(encoding="utf-8")
+        s2 = re.sub(r'"(short_name|name)":\s*"[^"]*"', rf'"\1": "{APP_NAME}"', s)
+        if s2 != s:
+            manifest.write_text(s2, encoding="utf-8")
+            print("Web: manifest adı Göstergem")
+
+
 if __name__ == "__main__":
+    patch_app_name()
     patch_android()
     patch_android_lint()
     patch_ios()
