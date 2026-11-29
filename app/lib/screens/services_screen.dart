@@ -32,7 +32,9 @@ class ServicesScreen extends StatefulWidget {
 
 class _ServicesScreenState extends State<ServicesScreen> {
   late String _category = serviceCategories.containsKey(widget.category) ? widget.category : 'genel';
-  bool _openOnly = false;
+  // Telefon / açık-kapalı bilgisi: dokunulunca bir kez çekilir, burada saklanır.
+  final Map<String, ServiceDetails> _details = {};
+  final Set<String> _detailsLoading = {};
   bool _loading = false;
   String? _error;
   List<ServicePlace> _places = const [];
@@ -90,7 +92,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final list = _openOnly ? _places.where((p) => p.openNow == true).toList() : _places;
+    final list = _places;
     final body = RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -107,12 +109,6 @@ class _ServicesScreenState extends State<ServicesScreen> {
           SizedBox(
             height: 40,
             child: ListView(scrollDirection: Axis.horizontal, children: [
-              FilterChip(
-                label: const Text('Şu an açık'),
-                selected: _openOnly,
-                onSelected: (v) => setState(() => _openOnly = v),
-              ),
-              const SizedBox(width: 8),
               for (final e in serviceCategories.entries) ...[
                 ChoiceChip(
                   label: Text(e.value),
@@ -149,12 +145,44 @@ class _ServicesScreenState extends State<ServicesScreen> {
     return Scaffold(appBar: AppBar(title: const Text('Yakın servisler')), body: SafeArea(child: body));
   }
 
+  /// Servisin ayrıntısını önbellekten ya da backend'den getirir; hata olursa null.
+  Future<ServiceDetails?> _loadDetails(ServicePlace p) async {
+    final cached = _details[p.id];
+    if (cached != null) return cached;
+    if (p.id.isEmpty || _detailsLoading.contains(p.id)) return null;
+    setState(() => _detailsLoading.add(p.id));
+    try {
+      final fetched = await ApiClient.instance.serviceDetails(p.id);
+      if (mounted) setState(() => _details[p.id] = fetched);
+      return fetched;
+    } catch (e) {
+      if (mounted) showSnack(context, e.toString());
+      return null;
+    } finally {
+      if (mounted) setState(() => _detailsLoading.remove(p.id));
+    }
+  }
+
+  /// Telefon numarasını (gerekirse) getirip [action]'ı çalıştırır.
+  Future<void> _withPhone(ServicePlace p, void Function(String phone) action) async {
+    final details = await _loadDetails(p);
+    if (details == null || !mounted) return;
+    final phone = details.phone;
+    if (phone == null || phone.isEmpty) {
+      showSnack(context, 'Bu servisin telefonu kayıtlı değil. Yol tarifini kullanabilirsiniz.');
+      return;
+    }
+    action(phone);
+  }
+
   Widget _placeTile(ServicePlace p, {required bool recommended}) {
+    final d = _details[p.id];
+    final loading = _detailsLoading.contains(p.id);
     final status = [
       '${p.distanceKm.toStringAsFixed(1).replaceAll('.', ',')} km',
-      if (p.openNow == true) 'Açık',
-      if (p.openNow == false) 'Kapalı',
-      if (p.rating != null) '★ ${p.rating!.toStringAsFixed(1)}',
+      if (d?.openNow == true) 'Açık',
+      if (d?.openNow == false) 'Kapalı',
+      if (d?.rating != null) '★ ${d!.rating!.toStringAsFixed(1)}',
     ].join(' · ');
     final route = p.mapsUrl != null
         ? Uri.parse(p.mapsUrl!)
@@ -188,24 +216,28 @@ class _ServicesScreenState extends State<ServicesScreen> {
           ]),
           const SizedBox(height: 12),
           Row(children: [
-            if (p.phone != null) ...[
-              Expanded(
-                child: FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
-                  onPressed: () => _open(Uri(scheme: 'tel', path: p.phone!.replaceAll(' ', ''))),
-                  child: const Text('Ara'),
-                ),
+            Expanded(
+              child: FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+                onPressed: loading
+                    ? null
+                    : () => _withPhone(p, (phone) => _open(Uri(scheme: 'tel', path: phone.replaceAll(' ', '')))),
+                child: loading
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text('Ara'),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
-                  onPressed: () => _open(Uri.parse('https://wa.me/${_waNumber(p.phone!)}')),
-                  child: const Text('WhatsApp'),
-                ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+                onPressed: loading
+                    ? null
+                    : () => _withPhone(p, (phone) => _open(Uri.parse('https://wa.me/${_waNumber(phone)}'))),
+                child: const Text('WhatsApp'),
               ),
-              const SizedBox(width: 8),
-            ],
+            ),
+            const SizedBox(width: 8),
             Expanded(
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),

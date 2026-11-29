@@ -73,14 +73,19 @@ node server.js
 | Değişken | Açıklama |
 |---|---|
 | `ANTHROPIC_API_KEY` | Fotoğraf, belirti ve bilinmeyen kod açıklaması için (console.anthropic.com) |
-| `ANTHROPIC_MODEL` | Varsayılan `claude-sonnet-5-5` |
+| `ANTHROPIC_MODEL` | Varsayılan `claude-haiku-5-5` (ucuz). Daha isabetli fotoğraf analizi için `claude-sonnet-5-5` |
 | `GOOGLE_MAPS_API_KEY` | Google Cloud'da **Places API (New)** açık olmalı |
 | `ALLOWED_ORIGIN` | Web sürümünün adresi (CORS). Varsayılan `*` |
 | `RATE_LIMIT` | IP başına 10 dakikada istek sınırı. Varsayılan 30 |
 | `PORT` | Varsayılan 8787 |
 
-Uç noktalar (hepsi `POST`, JSON): `/api/analyze-photo`, `/api/analyze-symptom`,
+Uç noktalar (hepsi `POST`, JSON): `/api/analyze-photo`, `/api/analyze-symptom`, `/api/service-details`,
 `/api/explain-code`, `/api/services`, ayrıca `GET /health`.
+
+**Maliyet koruması:** Arıza kodu açıklamaları 30 gün, servis listeleri (yaklaşık 1 km'lik bölge
+bazında) 1 gün, servis telefon bilgileri 7 gün önbellekte tutulur. Servis listesi yalnızca ucuz
+Places alanlarıyla çekilir; telefon ve açık/kapalı bilgisi kullanıcı "Ara" veya "WhatsApp"a
+dokununca o tek servis için istenir. Önbellek isabetleri `GET /health` cevabında görünür.
 
 Yayına alma adımları (Render, Railway, kendi sunucun): **[YAYINA-ALMA.md](YAYINA-ALMA.md)**
 

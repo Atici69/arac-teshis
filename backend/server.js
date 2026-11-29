@@ -12,7 +12,9 @@ import http from 'node:http';
 
 const PORT = Number(process.env.PORT || 8787);
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || '';
-const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
+// Varsayılan: Haiku (Sonnet'e göre yaklaşık 3 kat ucuz). Daha isabetli fotoğraf analizi için
+// ANTHROPIC_MODEL=claude-sonnet-5-5 verilebilir.
+const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
 const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY || '';
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || '*';
 const MOCK = process.env.MOCK === '1';
@@ -26,6 +28,39 @@ class HttpError extends Error {
     this.status = status;
   }
 }
+
+// Basit süreli bellek önbelleği: aynı soruya tekrar para ödememek için.
+export class TtlCache {
+  constructor(maxEntries, ttlMs) {
+    this.max = maxEntries;
+    this.ttl = ttlMs;
+    this.map = new Map();
+    this.hits = 0;
+    this.misses = 0;
+  }
+  get(key) {
+    const e = this.map.get(key);
+    if (!e || e.exp < Date.now()) {
+      if (e) this.map.delete(key);
+      this.misses++;
+      return undefined;
+    }
+    this.map.delete(key); // en son kullanılanı sona taşı
+    this.map.set(key, e);
+    this.hits++;
+    return e.value;
+  }
+  set(key, value) {
+    if (this.map.has(key)) this.map.delete(key);
+    else if (this.map.size >= this.max) this.map.delete(this.map.keys().next().value);
+    this.map.set(key, { value, exp: Date.now() + this.ttl });
+  }
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+const codeCache = new TtlCache(5000, 30 * DAY); // arıza kodu açıklamaları
+const placesCache = new TtlCache(2000, 1 * DAY); // bölge + kategori → servis listesi
+const detailsCache = new TtlCache(5000, 7 * DAY); // servis → telefon, açık/kapalı
 
 function send(res, status, data) {
   res.writeHead(status, {
@@ -177,6 +212,9 @@ async function explainCode(body) {
   if (!/^[PCBU][0-3][0-9A-F]{3}$/.test(code)) throw new HttpError(400, 'Geçersiz arıza kodu.');
   const vehicle = body.vehicle ? String(body.vehicle).slice(0, 120) : 'belirtilmedi';
   if (MOCK) return mockCode(code);
+  const cacheKey = `${code}|${vehicle.toLowerCase()}`;
+  const cached = codeCache.get(cacheKey);
+  if (cached) return cached;
   const j = await askClaude([
     {
       type: 'text',
@@ -188,7 +226,7 @@ Kod üreticiye özelse (P1xxx, P3xxx, B1xxx vb.) genel anlamını ver ve markaya
  "possibleCauses": ["En olasıdan başlayarak 2-4 neden"], "serviceCategory": "..."}`,
     },
   ], 800);
-  return {
+  const result = {
     title: String(j.title || code).slice(0, 120),
     system: String(j.system || '').slice(0, 60),
     explanation: String(j.explanation || '').slice(0, 600),
@@ -197,6 +235,8 @@ Kod üreticiye özelse (P1xxx, P3xxx, B1xxx vb.) genel anlamını ver ve markaya
     possibleCauses: (Array.isArray(j.possibleCauses) ? j.possibleCauses : []).slice(0, 5).map((c) => String(c).slice(0, 80)),
     serviceCategory: CATEGORIES.has(j.serviceCategory) ? j.serviceCategory : 'genel',
   };
+  codeCache.set(cacheKey, result);
+  return result;
 }
 
 // ------------------------------------------------------------------ yakın servisler
@@ -222,23 +262,12 @@ function distanceKm(lat1, lng1, lat2, lng2) {
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
-async function nearbyServices(body) {
-  const lat = Number(body.lat);
-  const lng = Number(body.lng);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
-    throw new HttpError(400, 'Geçersiz konum.');
-  }
-  const radius = Math.min(Math.max(Number(body.radius) || 10000, 1000), 50000);
-  const category = CATEGORIES.has(body.category) ? body.category : 'genel';
-  if (MOCK) return { places: mockPlaces(lat, lng) };
-  if (!GOOGLE_MAPS_API_KEY) throw new HttpError(503, 'Servis arama yapılandırılmamış.');
-
+// Maliyet notu: liste yalnızca ucuz "Pro" alanlarla çekilir (Google'da ayda 5.000 ücretsiz).
+// Telefon ve açık/kapalı bilgisi pahalı "Enterprise" alanlarıdır; sadece kullanıcı bir servise
+// dokununca /api/service-details ile o tek servis için istenir. Sonuçlar önbelleğe alınır.
+async function fetchPlaces(category, lat, lng, radius) {
   const circle = { center: { latitude: lat, longitude: lng }, radius };
-  const fieldMask = [
-    'places.displayName', 'places.formattedAddress', 'places.location', 'places.nationalPhoneNumber',
-    'places.currentOpeningHours.openNow', 'places.rating', 'places.googleMapsUri',
-  ].join(',');
-
+  const fieldMask = ['places.id', 'places.displayName', 'places.formattedAddress', 'places.location', 'places.googleMapsUri'].join(',');
   const isText = category !== 'genel';
   const url = isText
     ? 'https://places.googleapis.com/v1/places:searchText'
@@ -257,22 +286,71 @@ async function nearbyServices(body) {
     throw new HttpError(502, 'Servis listesi alınamadı.');
   }
   const data = await r.json();
-  const places = (data.places || [])
-    .filter((p) => p.location)
+  return (data.places || [])
+    .filter((p) => p.id && p.location)
     .map((p) => ({
+      id: p.id,
       name: p.displayName?.text || 'Servis',
       address: p.formattedAddress || '',
       lat: p.location.latitude,
       lng: p.location.longitude,
-      distanceKm: Math.round(distanceKm(lat, lng, p.location.latitude, p.location.longitude) * 10) / 10,
+      mapsUrl: p.googleMapsUri || null,
+    }));
+}
+
+async function nearbyServices(body) {
+  const lat = Number(body.lat);
+  const lng = Number(body.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    throw new HttpError(400, 'Geçersiz konum.');
+  }
+  const radius = Math.min(Math.max(Number(body.radius) || 10000, 1000), 50000);
+  const category = CATEGORIES.has(body.category) ? body.category : 'genel';
+  if (!MOCK && !GOOGLE_MAPS_API_KEY) throw new HttpError(503, 'Servis arama yapılandırılmamış.');
+
+  // Yaklaşık 1 km'lik kareler: aynı mahalledeki aramalar tek Google çağrısını paylaşır.
+  const key = `${category}|${lat.toFixed(2)}|${lng.toFixed(2)}|${radius}`;
+  let raw = placesCache.get(key);
+  if (!raw) {
+    raw = MOCK ? mockPlaces(lat, lng) : await fetchPlaces(category, lat, lng, radius);
+    placesCache.set(key, raw);
+  }
+  const places = raw
+    .map((p) => ({ ...p, distanceKm: Math.round(distanceKm(lat, lng, p.lat, p.lng) * 10) / 10 }))
+    .filter((p) => p.distanceKm <= (radius / 1000) * 1.5)
+    .sort((a, b) => a.distanceKm - b.distanceKm);
+  return { places };
+}
+
+async function serviceDetails(body) {
+  const id = String(body.id || '');
+  if (!/^[A-Za-z0-9_-]{10,300}$/.test(id)) throw new HttpError(400, 'Geçersiz servis.');
+  const cached = detailsCache.get(id);
+  if (cached) return cached;
+  let result;
+  if (MOCK) {
+    result = mockDetails(id);
+  } else {
+    if (!GOOGLE_MAPS_API_KEY) throw new HttpError(503, 'Servis arama yapılandırılmamış.');
+    const r = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(id)}?languageCode=tr&regionCode=TR`, {
+      headers: {
+        'X-Goog-Api-Key': GOOGLE_MAPS_API_KEY,
+        'X-Goog-FieldMask': 'nationalPhoneNumber,currentOpeningHours.openNow,rating',
+      },
+    });
+    if (!r.ok) {
+      console.error('Place Details hata', r.status, await r.text().catch(() => ''));
+      throw new HttpError(502, 'Servis bilgisi alınamadı.');
+    }
+    const p = await r.json();
+    result = {
       phone: p.nationalPhoneNumber || null,
       openNow: p.currentOpeningHours?.openNow ?? null,
       rating: p.rating ?? null,
-      mapsUrl: p.googleMapsUri || null,
-    }))
-    .filter((p) => p.distanceKm <= radius / 1000 * 1.5)
-    .sort((a, b) => a.distanceKm - b.distanceKm);
-  return { places };
+    };
+  }
+  detailsCache.set(id, result);
+  return result;
 }
 
 // ------------------------------------------------------------------ örnek (MOCK) cevaplar
@@ -304,9 +382,14 @@ function mockCode(code) {
 }
 function mockPlaces(lat, lng) {
   return [
-    { name: '[ÖRNEK] Dizel & DPF Servisi', address: 'Örnek Mah. 1. Sok.', lat: lat + 0.008, lng: lng + 0.004, distanceKm: 1.2, phone: '0212 000 00 00', openNow: true, rating: 4.6, mapsUrl: null },
-    { name: '[ÖRNEK] Oto Bakım', address: 'Örnek Cad. No: 5', lat: lat - 0.02, lng: lng + 0.01, distanceKm: 2.8, phone: null, openNow: true, rating: 4.2, mapsUrl: null },
+    { id: 'ornek_servis_dpf_0001', name: '[ÖRNEK] Dizel & DPF Servisi', address: 'Örnek Mah. 1. Sok.', lat: lat + 0.008, lng: lng + 0.004, mapsUrl: null },
+    { id: 'ornek_servis_bakim_0002', name: '[ÖRNEK] Oto Bakım', address: 'Örnek Cad. No: 5', lat: lat - 0.02, lng: lng + 0.01, mapsUrl: null },
   ];
+}
+function mockDetails(id) {
+  return id.includes('dpf')
+    ? { phone: '0212 000 00 00', openNow: true, rating: 4.6 }
+    : { phone: null, openNow: false, rating: 4.2 };
 }
 
 // ------------------------------------------------------------------ sunucu
@@ -316,13 +399,19 @@ const routes = {
   '/api/analyze-symptom': analyzeSymptom,
   '/api/explain-code': explainCode,
   '/api/services': nearbyServices,
+  '/api/service-details': serviceDetails,
 };
 
 export const server = http.createServer(async (req, res) => {
   try {
     if (req.method === 'OPTIONS') return send(res, 204, {});
     const path = new URL(req.url, 'http://x').pathname;
-    if (req.method === 'GET' && path === '/health') return send(res, 200, { ok: true, mock: MOCK });
+    if (req.method === 'GET' && path === '/health') return send(res, 200, {
+      ok: true,
+      mock: MOCK,
+      model: ANTHROPIC_MODEL,
+      cache: { codes: codeCache.hits, places: placesCache.hits, details: detailsCache.hits },
+    });
     const handler = routes[path];
     if (!handler || req.method !== 'POST') throw new HttpError(404, 'Bulunamadı.');
     rateLimit(req);

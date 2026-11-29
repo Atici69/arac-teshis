@@ -44,6 +44,7 @@ class DiagnosisResult {
 }
 
 class ServicePlace {
+  final String id;
   final String name;
   final String address;
   final double lat;
@@ -55,6 +56,7 @@ class ServicePlace {
   final String? mapsUrl;
 
   const ServicePlace({
+    required this.id,
     required this.name,
     required this.address,
     required this.lat,
@@ -67,6 +69,7 @@ class ServicePlace {
   });
 
   factory ServicePlace.fromJson(Map<String, dynamic> j) => ServicePlace(
+        id: j['id'] as String? ?? '',
         name: j['name'] as String? ?? 'Servis',
         address: j['address'] as String? ?? '',
         lat: (j['lat'] as num).toDouble(),
@@ -76,6 +79,20 @@ class ServicePlace {
         openNow: j['openNow'] as bool?,
         rating: (j['rating'] as num?)?.toDouble(),
         mapsUrl: j['mapsUrl'] as String?,
+      );
+}
+
+/// Bir servisin pahalı bilgileri: yalnızca kullanıcı servise dokununca istenir.
+class ServiceDetails {
+  final String? phone;
+  final bool? openNow;
+  final double? rating;
+  const ServiceDetails({this.phone, this.openNow, this.rating});
+
+  factory ServiceDetails.fromJson(Map<String, dynamic> j) => ServiceDetails(
+        phone: j['phone'] as String?,
+        openNow: j['openNow'] as bool?,
+        rating: (j['rating'] as num?)?.toDouble(),
       );
 }
 
@@ -151,5 +168,9 @@ class ApiClient {
     return [
       for (final p in (data['places'] as List? ?? const [])) ServicePlace.fromJson(p as Map<String, dynamic>)
     ];
+  }
+
+  Future<ServiceDetails> serviceDetails(String id) async {
+    return ServiceDetails.fromJson(await _post('/api/service-details', {'id': id}));
   }
 }
