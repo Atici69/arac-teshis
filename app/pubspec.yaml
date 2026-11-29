@@ -12,6 +12,8 @@ dependencies:
     sdk: flutter
   # BLE (Bluetooth Low Energy) ile ELM327 adaptöre bağlanmak için (Android + iOS)
   flutter_blue_plus: ^1.35.5
+  # Kablolu (USB OTG) ELM327 bağlantısı, yalnızca Android
+  usb_serial: ^0.5.2
   # Fotoğraf çekme / galeriden seçme (mobil + web)
   image_picker: ^1.1.2
   # Konum (yakın servisler)

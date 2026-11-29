@@ -4,7 +4,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
+import 'package:usb_serial/usb_serial.dart' show UsbDevice;
+
 import 'dtc_parser.dart';
+import 'obd_links.dart';
 import 'models.dart';
 
 enum ObdState { disconnected, scanning, connecting, initializing, ready, error }
@@ -56,6 +59,21 @@ String friendlyBleError(Object e, {bool scanning = false}) {
       'emin olup tekrar dene.';
 }
 
+/// Wi-Fi bağlantı hatalarını anlaşılır Türkçeye çevirir.
+String friendlyWifiError(Object e) {
+  final t = e.toString().toLowerCase();
+  if (t.contains('timed out') || t.contains('timeout')) {
+    return 'Wi-Fi adaptörüne ulaşılamadı. Telefonun adaptörün Wi-Fi ağına bağlı olduğundan emin ol '
+        '(ağ adı genelde "WiFi_OBDII", "V-LINK" gibidir). Android\'de mobil veriyi geçici olarak kapatman gerekebilir.';
+  }
+  if (t.contains('refused') || t.contains('unreachable') || t.contains('no route')) {
+    return 'Bu adreste adaptör bulunamadı. Adres ve port bilgisini kontrol et '
+        '(çoğu adaptör için 192.168.0.10 ve 35000).';
+  }
+  return 'Wi-Fi adaptörüne bağlanılamadı. Adaptörün takılı, kontağın açık ve telefonun adaptörün '
+      'Wi-Fi ağına bağlı olduğundan emin ol.';
+}
+
 /// ELM327 uyumlu BLE adaptörle haberleşen servis (Android + iOS).
 /// Web'de tarayıcılar araç adaptörlerine güvenilir şekilde bağlanamadığından
 /// [isSupportedPlatform] false döner ve arayüz adaptörsüz teşhise yönlendirir.
@@ -76,6 +94,10 @@ class ObdService extends ChangeNotifier {
   StreamSubscription<BluetoothConnectionState>? _connSub;
   StreamSubscription<List<ScanResult>>? _scanSub;
 
+  // Wi-Fi / USB bağlantısı (Bluetooth'ta null)
+  ObdLink? _link;
+  StreamSubscription<List<int>>? _linkSub;
+
   final StringBuffer _buffer = StringBuffer();
   Completer<String>? _pending;
   Future<void> _queue = Future.value();
@@ -83,6 +105,14 @@ class ObdService extends ChangeNotifier {
   static bool get isSupportedPlatform => !kIsWeb;
 
   bool get isReady => state == ObdState.ready;
+
+  /// Ekranda gösterilen hata mesajını temizler (ör. bağlantı türü değiştirilince).
+  void clearError() {
+    if (errorMessage == null) return;
+    if (state == ObdState.error) state = ObdState.disconnected;
+    errorMessage = null;
+    notifyListeners();
+  }
 
   void _set(ObdState s, {String? error}) {
     state = s;
@@ -156,6 +186,7 @@ class ObdService extends ChangeNotifier {
   // ---------------------------------------------------------------- bağlantı
 
   Future<bool> connect(FoundAdapter adapter) async {
+    if (_link != null) await disconnect();
     await FlutterBluePlus.stopScan();
     _set(ObdState.connecting);
     try {
@@ -186,6 +217,61 @@ class ObdService extends ChangeNotifier {
     } catch (e) {
       await disconnect();
       _set(ObdState.error, error: friendlyBleError(e));
+      return false;
+    }
+  }
+
+  // ---------------------------------------------------------------- Wi-Fi ve USB
+
+  /// Wi-Fi OBD adaptörüne bağlanır (telefon önce adaptörün Wi-Fi ağına bağlanmış olmalı).
+  Future<bool> connectWifi({String host = defaultWifiHost, int port = defaultWifiPort}) =>
+      _connectLink(() => openWifiLink(host, port), wifi: true);
+
+  /// USB kablolu OBD adaptörüne bağlanır (yalnızca Android, OTG ile).
+  Future<bool> connectUsb(UsbDevice device) => _connectLink(() => openUsbLink(device));
+
+  Future<bool> _connectLink(Future<ObdLink> Function() open, {bool wifi = false}) async {
+    if (state == ObdState.scanning) await stopDiscovery();
+    await disconnect();
+    _set(ObdState.connecting);
+    try {
+      final link = await open();
+      _link = link;
+      connectedName = link.name;
+      _linkSub = link.input.listen(
+        _onData,
+        onDone: () {
+          if (_link == link && state != ObdState.disconnected) {
+            _cleanup();
+            _set(ObdState.disconnected, error: 'Adaptör bağlantısı koptu.');
+          }
+        },
+        onError: (_) {},
+        cancelOnError: false,
+      );
+      _set(ObdState.initializing);
+      // USB'de doğru hızı bul: ELM327 "ATZ"ye kendi adıyla cevap verir.
+      final negotiate = link.negotiate;
+      if (negotiate != null) {
+        final found = await negotiate(() async {
+          final r = await send('ATZ', timeout: const Duration(seconds: 3));
+          return r.toUpperCase().contains('ELM');
+        });
+        if (!found) {
+          await disconnect();
+          _set(ObdState.error,
+              error: 'Kablo bağlandı ama OBD adaptörü cevap vermedi. Kablonun bir ELM327 OBD kablosu olduğundan '
+                  've aracın OBD soketine takılı olduğundan emin ol.');
+          return false;
+        }
+      }
+      final ok = await _initElm();
+      if (!ok) return false;
+      _set(ObdState.ready);
+      return true;
+    } catch (e) {
+      await disconnect();
+      _set(ObdState.error, error: wifi ? friendlyWifiError(e) : (e is UsbLinkException ? e.message : friendlyBleError(e)));
       return false;
     }
   }
@@ -262,15 +348,20 @@ class ObdService extends ChangeNotifier {
 
   Future<String> _sendNow(String command, Duration timeout) async {
     final tx = _tx;
-    if (tx == null) throw StateError('Adaptör bağlı değil');
+    final link = _link;
+    if (tx == null && link == null) throw StateError('Adaptör bağlı değil');
     _buffer.clear();
     _pending = Completer<String>();
     final data = utf8.encode('$command\r');
-    final noResp = tx.properties.writeWithoutResponse && !tx.properties.write;
-    // BLE paketleri küçüktür; uzun komutları 20 baytlık parçalara böl.
-    for (var i = 0; i < data.length; i += 20) {
-      final end = i + 20 > data.length ? data.length : i + 20;
-      await tx.write(data.sublist(i, end), withoutResponse: noResp);
+    if (link != null) {
+      await link.write(data);
+    } else {
+      final noResp = tx!.properties.writeWithoutResponse && !tx.properties.write;
+      // BLE paketleri küçüktür; uzun komutları 20 baytlık parçalara böl.
+      for (var i = 0; i < data.length; i += 20) {
+        final end = i + 20 > data.length ? data.length : i + 20;
+        await tx.write(data.sublist(i, end), withoutResponse: noResp);
+      }
     }
     try {
       final raw = await _pending!.future.timeout(timeout);
@@ -284,7 +375,13 @@ class ObdService extends ChangeNotifier {
 
   Future<void> disconnect() async {
     final d = _device;
+    final link = _link;
     _cleanup();
+    if (link != null) {
+      try {
+        await link.close();
+      } catch (_) {}
+    }
     if (d != null) {
       try {
         await d.disconnect();
@@ -294,6 +391,9 @@ class ObdService extends ChangeNotifier {
   }
 
   void _cleanup() {
+    _linkSub?.cancel();
+    _linkSub = null;
+    _link = null;
     _rxSub?.cancel();
     _connSub?.cancel();
     _rxSub = null;

@@ -1,5 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:usb_serial/usb_serial.dart' show UsbDevice;
 
+import '../obd/obd_links.dart';
 import '../obd/obd_service.dart';
 import '../services/telemetry.dart';
 import '../theme.dart';
@@ -27,11 +30,23 @@ class _ConnectSheet extends StatefulWidget {
   State<_ConnectSheet> createState() => _ConnectSheetState();
 }
 
+enum _Via { bluetooth, wifi, usb }
+
 class _ConnectSheetState extends State<_ConnectSheet> {
   final obd = ObdService.instance;
+  _Via _via = _Via.bluetooth;
 
   /// Adı OBD adaptörüne benzemeyen cihazlar (yazıcı, kulaklık…) varsayılan olarak gizlidir.
   bool _showOthers = false;
+
+  // Wi-Fi
+  final _host = TextEditingController(text: defaultWifiHost);
+  final _port = TextEditingController(text: '$defaultWifiPort');
+  bool _wifiAdvanced = false;
+
+  // USB
+  List<UsbDevice>? _usbDevices;
+  bool _usbSearching = false;
 
   @override
   void initState() {
@@ -42,144 +57,319 @@ class _ConnectSheetState extends State<_ConnectSheet> {
   @override
   void dispose() {
     if (obd.state == ObdState.scanning) obd.stopDiscovery();
+    _host.dispose();
+    _port.dispose();
     super.dispose();
   }
 
-  Future<void> _connect(FoundAdapter a) async {
-    final ok = await obd.connect(a);
-    if (!mounted) return;
-    if (ok) {
-      Telemetry.instance.track('adapter_connect');
-      Navigator.pop(context, true);
+  void _select(_Via v) {
+    if (v == _via) return;
+    setState(() => _via = v);
+    obd.clearError();
+    if (v == _Via.bluetooth) {
+      obd.startDiscovery();
+    } else if (obd.state == ObdState.scanning) {
+      obd.stopDiscovery();
     }
+    if (v == _Via.usb && _usbDevices == null) _searchUsb();
   }
+
+  Future<void> _done(bool ok) async {
+    if (!mounted || !ok) return;
+    Telemetry.instance.track('adapter_connect');
+    Navigator.pop(context, true);
+  }
+
+  Future<void> _connect(FoundAdapter a) async => _done(await obd.connect(a));
+
+  Future<void> _connectWifi() async {
+    final host = _host.text.trim().isEmpty ? defaultWifiHost : _host.text.trim();
+    final port = int.tryParse(_port.text.trim()) ?? defaultWifiPort;
+    await _done(await obd.connectWifi(host: host, port: port));
+  }
+
+  Future<void> _searchUsb() async {
+    setState(() => _usbSearching = true);
+    List<UsbDevice> list = const [];
+    try {
+      list = await listUsbDevices();
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _usbDevices = list;
+      _usbSearching = false;
+    });
+  }
+
+  Future<void> _connectUsb(UsbDevice d) async => _done(await obd.connectUsb(d));
 
   @override
   Widget build(BuildContext context) {
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
         child: ListenableBuilder(
           listenable: obd,
           builder: (context, _) {
             final busy = obd.state == ObdState.connecting || obd.state == ObdState.initializing;
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Adaptöre bağlan', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 6),
-                const Text(
-                  'Adaptörü direksiyon altındaki OBD soketine takın ve kontağı açın. '
-                  'iPhone\'da adaptörü telefonun Bluetooth ayarlarından eşleştirmeyin, buradan bağlanın.',
-                  style: TextStyle(fontSize: 13, height: 1.45, color: AppColors.muted),
-                ),
-                const SizedBox(height: 10),
-                // Kalabalık Bluetooth listesinde adaptörü tanımaya yardım
-                Material(
-                  color: AppColors.accentBg,
-                  shape: const StadiumBorder(),
-                  child: InkWell(
-                    customBorder: const StadiumBorder(),
-                    onTap: () => showAdapterHelp(context),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.help_outline_rounded, size: 18, color: AppColors.navy),
-                        SizedBox(width: 8),
-                        Text('Adaptörümü nasıl tanırım?',
-                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.navy)),
-                      ]),
-                    ),
+            final Widget content = switch (_via) {
+              _Via.bluetooth => _bluetooth(context),
+              _Via.wifi => _wifi(),
+              _Via.usb => _usb(),
+            };
+            return SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Adaptöre bağlan', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Adaptörü direksiyon altındaki OBD soketine tak ve kontağı aç. Adaptörünün türünü seç:',
+                    style: TextStyle(fontSize: 13, height: 1.45, color: AppColors.muted),
                   ),
-                ),
-                const SizedBox(height: 16),
-                if (obd.errorMessage != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Panel(
-                      color: AppColors.dangerBg,
-                      borderColor: AppColors.dangerBg,
-                      child: Text(obd.errorMessage!, style: const TextStyle(color: AppColors.danger)),
-                    ),
-                  ),
-                if (busy)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
-                    child: Row(children: [
-                      const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)),
-                      const SizedBox(width: 14),
-                      Text(obd.state == ObdState.connecting ? 'Bağlanıyor…' : 'Araçla konuşuluyor…'),
-                    ]),
-                  )
-                else ...[
-                  Builder(builder: (context) {
-                    final obdList = obd.found.where((f) => f.looksLikeObd).toList();
-                    final others = obd.found.where((f) => !f.looksLikeObd).toList();
-                    final shown = [...obdList, if (_showOthers) ...others];
-                    final scanning = obd.state == ObdState.scanning;
-                    return ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 360),
-                      child: ListView(
-                        shrinkWrap: true,
-                        children: [
-                          if (obdList.isEmpty)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              child: scanning
-                                  ? const Row(children: [
-                                      SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-                                      SizedBox(width: 12),
-                                      Text('OBD adaptörü aranıyor…', style: TextStyle(color: AppColors.muted)),
-                                    ])
-                                  : const _NoAdapterHelp(),
-                            ),
-                          for (final a in shown) ...[
-                            Panel(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                              onTap: () => _connect(a),
-                              child: Row(children: [
-                                Icon(Icons.bluetooth, color: a.looksLikeObd ? AppColors.ok : AppColors.muted),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                    Text(a.name, style: const TextStyle(fontWeight: FontWeight.w500)),
-                                    if (a.isNear)
-                                      const Text('Çok yakında', style: TextStyle(fontSize: 11, color: AppColors.muted)),
-                                  ]),
-                                ),
-                                if (a.looksLikeObd) const SeverityBadgeLike('OBD'),
-                              ]),
-                            ),
-                            const SizedBox(height: 8),
-                          ],
-                          if (others.isNotEmpty)
-                            TextButton(
-                              onPressed: () => setState(() => _showOthers = !_showOthers),
-                              child: Text(
-                                _showOthers
-                                    ? 'Diğer cihazları gizle'
-                                    : 'Diğer Bluetooth cihazları (${others.length}) · adaptörün adı farklıysa',
-                                style: const TextStyle(color: AppColors.muted, fontSize: 13),
-                              ),
-                            ),
-                        ],
-                      ),
-                    );
-                  }),
                   const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: obd.state == ObdState.scanning ? null : obd.startDiscovery,
-                    child: Text(obd.state == ObdState.scanning ? 'Aranıyor…' : 'Tekrar ara'),
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<_Via>(
+                      showSelectedIcon: false,
+                      segments: [
+                        const ButtonSegment(value: _Via.bluetooth, icon: Icon(Icons.bluetooth, size: 18), label: Text('Bluetooth')),
+                        const ButtonSegment(value: _Via.wifi, icon: Icon(Icons.wifi, size: 18), label: Text('Wi-Fi')),
+                        if (usbSupported)
+                          const ButtonSegment(value: _Via.usb, icon: Icon(Icons.usb, size: 18), label: Text('Kablo')),
+                      ],
+                      selected: {_via},
+                      onSelectionChanged: busy ? null : (s) => _select(s.first),
+                      style: ButtonStyle(
+                        shape: const WidgetStatePropertyAll(StadiumBorder()),
+                        backgroundColor: WidgetStateProperty.resolveWith(
+                            (s) => s.contains(WidgetState.selected) ? AppColors.navy : AppColors.surface),
+                        foregroundColor: WidgetStateProperty.resolveWith(
+                            (s) => s.contains(WidgetState.selected) ? Colors.white : AppColors.navy),
+                        side: const WidgetStatePropertyAll(BorderSide(color: AppColors.border)),
+                      ),
+                    ),
                   ),
+                  const SizedBox(height: 14),
+                  if (obd.errorMessage != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Panel(
+                        color: AppColors.dangerBg,
+                        borderColor: AppColors.dangerBg,
+                        child: Text(obd.errorMessage!, style: const TextStyle(color: AppColors.danger, height: 1.45)),
+                      ),
+                    ),
+                  if (busy)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: Row(children: [
+                        const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)),
+                        const SizedBox(width: 14),
+                        Text(obd.state == ObdState.connecting ? 'Bağlanıyor…' : 'Araçla konuşuluyor…'),
+                      ]),
+                    )
+                  else
+                    content,
                 ],
-              ],
+              ),
             );
           },
         ),
       ),
     );
   }
+
+  Widget _bluetooth(BuildContext context) {
+    final obdList = obd.found.where((f) => f.looksLikeObd).toList();
+    final others = obd.found.where((f) => !f.looksLikeObd).toList();
+    final shown = [...obdList, if (_showOthers) ...others];
+    final scanning = obd.state == ObdState.scanning;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (defaultTargetPlatform == TargetPlatform.iOS)
+        const Padding(
+          padding: EdgeInsets.only(bottom: 10),
+          child: Text('iPhone\'da adaptörü telefonun Bluetooth ayarlarından eşleştirme, buradan bağlan.',
+              style: TextStyle(fontSize: 13, color: AppColors.muted)),
+        ),
+      // Kalabalık Bluetooth listesinde adaptörü tanımaya yardım
+      Material(
+        color: AppColors.accentBg,
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: () => showAdapterHelp(context),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.help_outline_rounded, size: 18, color: AppColors.navy),
+              SizedBox(width: 8),
+              Text('Adaptörümü nasıl tanırım?',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.navy)),
+            ]),
+          ),
+        ),
+      ),
+      const SizedBox(height: 12),
+      if (obdList.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: scanning
+              ? const Row(children: [
+                  SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                  SizedBox(width: 12),
+                  Text('OBD adaptörü aranıyor…', style: TextStyle(color: AppColors.muted)),
+                ])
+              : const _NoAdapterHelp(),
+        ),
+      for (final a in shown) ...[
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          onTap: () => _connect(a),
+          child: Row(children: [
+            Icon(Icons.bluetooth, color: a.looksLikeObd ? AppColors.ok : AppColors.muted),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(a.name, style: const TextStyle(fontWeight: FontWeight.w500)),
+                if (a.isNear) const Text('Çok yakında', style: TextStyle(fontSize: 11, color: AppColors.muted)),
+              ]),
+            ),
+            if (a.looksLikeObd) const SeverityBadgeLike('OBD'),
+          ]),
+        ),
+        const SizedBox(height: 8),
+      ],
+      if (others.isNotEmpty)
+        TextButton(
+          onPressed: () => setState(() => _showOthers = !_showOthers),
+          child: Text(
+            _showOthers ? 'Diğer cihazları gizle' : 'Diğer Bluetooth cihazları (${others.length}) · adaptörün adı farklıysa',
+            style: const TextStyle(color: AppColors.muted, fontSize: 13),
+          ),
+        ),
+      const SizedBox(height: 8),
+      OutlinedButton(
+        onPressed: scanning ? null : obd.startDiscovery,
+        child: Text(scanning ? 'Aranıyor…' : 'Tekrar ara'),
+      ),
+    ]);
+  }
+
+  Widget _wifi() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const _NumberedStep(1, 'Adaptörü aracın OBD soketine tak ve kontağı aç.'),
+      const _NumberedStep(2,
+          'Telefonun Ayarlar › Wi-Fi bölümünden adaptörün ağına bağlan. Ağın adı genelde "WiFi_OBDII", "V-LINK", "OBDII" gibidir.'),
+      const _NumberedStep(3, 'Bu ekrana dön ve "Bağlan"a bas.'),
+      const SizedBox(height: 4),
+      const Text(
+        'Adaptörün ağına bağlıyken internet olmayabilir. Android "internet yok" uyarısı verirse "Bağlı kal" seç; '
+        'bağlanamazsan mobil veriyi geçici olarak kapat.',
+        style: TextStyle(fontSize: 12, height: 1.45, color: AppColors.muted),
+      ),
+      TextButton(
+        onPressed: () => setState(() => _wifiAdvanced = !_wifiAdvanced),
+        child: Text(_wifiAdvanced ? 'Gelişmiş ayarları gizle' : 'Gelişmiş: adres ve port',
+            style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+      ),
+      if (_wifiAdvanced) ...[
+        Row(children: [
+          Expanded(
+            flex: 3,
+            child: TextField(
+              controller: _host,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Adres'),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            flex: 2,
+            child: TextField(
+              controller: _port,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Port'),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 6),
+        const Text('Çoğu adaptör: 192.168.0.10 ve 35000. Bazıları: 192.168.1.10 veya 192.168.4.1.',
+            style: TextStyle(fontSize: 12, color: AppColors.muted)),
+        const SizedBox(height: 10),
+      ],
+      const SizedBox(height: 6),
+      FilledButton.icon(icon: const Icon(Icons.wifi), label: const Text('Bağlan'), onPressed: _connectWifi),
+    ]);
+  }
+
+  Widget _usb() {
+    final list = _usbDevices ?? const <UsbDevice>[];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const _NumberedStep(1, 'USB OBD kablosunu (ELM327 USB) aracın OBD soketine tak ve kontağı aç.'),
+      const _NumberedStep(2,
+          'Kablonun USB ucunu telefona tak. Telefonunda USB-C girişi varsa bir OTG çevirici (USB-A → USB-C) gerekir.'),
+      const _NumberedStep(3, 'Aşağıda kablo görününce üstüne bas ve Android\'in USB iznini onayla.'),
+      const SizedBox(height: 6),
+      if (_usbSearching)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 12),
+          child: Row(children: [
+            SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+            SizedBox(width: 12),
+            Text('Kablo aranıyor…', style: TextStyle(color: AppColors.muted)),
+          ]),
+        )
+      else if (list.isEmpty)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 10),
+          child: Text('Takılı USB kablo bulunamadı. Kablonun ve OTG çeviricinin tam oturduğundan emin olup tekrar ara.',
+              style: TextStyle(fontSize: 13, height: 1.45, color: AppColors.muted)),
+        )
+      else
+        for (final d in list) ...[
+          Panel(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            onTap: () => _connectUsb(d),
+            child: Row(children: [
+              const Icon(Icons.usb, color: AppColors.ok),
+              const SizedBox(width: 12),
+              Expanded(child: Text(usbDeviceName(d), style: const TextStyle(fontWeight: FontWeight.w500))),
+              const SeverityBadgeLike('USB'),
+            ]),
+          ),
+          const SizedBox(height: 8),
+        ],
+      const SizedBox(height: 8),
+      OutlinedButton(onPressed: _usbSearching ? null : _searchUsb, child: const Text('Kabloyu ara')),
+      const SizedBox(height: 10),
+      const Text('Not: iPhone kablolu OBD adaptörlerini desteklemez; iPhone\'da Bluetooth veya Wi-Fi adaptör kullan.',
+          style: TextStyle(fontSize: 12, color: AppColors.muted)),
+    ]);
+  }
+}
+
+class _NumberedStep extends StatelessWidget {
+  final int n;
+  final String text;
+  const _NumberedStep(this.n, this.text);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 24,
+            height: 24,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(color: AppColors.navy, shape: BoxShape.circle),
+            child: Text('$n', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 14, height: 1.45))),
+        ]),
+      );
 }
 
 class SeverityBadgeLike extends StatelessWidget {

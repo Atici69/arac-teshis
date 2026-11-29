@@ -19,6 +19,8 @@ ANDROID_PERMS = """
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- USB kablolu OBD adaptörü (OTG); USB'siz telefonlarda da kurulabilsin -->
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <queries>
         <intent><action android:name="android.intent.action.DIAL" /></intent>
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
@@ -31,6 +33,8 @@ IOS_KEYS = """
 	<string>Araç teşhis adaptörüne bağlanmak için Bluetooth gerekir.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Size en yakın servisleri göstermek için konumunuz kullanılır.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Wi-Fi OBD adaptörüne bağlanmak için yerel ağ erişimi gerekir.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Gösterge panelindeki uyarı lambalarını tanımak için kamera kullanılır.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
