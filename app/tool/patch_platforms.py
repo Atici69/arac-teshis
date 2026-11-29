@@ -131,8 +131,26 @@ def patch_app_name():
             print("Web: manifest adı Göstergem")
 
 
+def patch_web_cookie_banner():
+    """Web uygulamasına çerez bildirimini ekler (backend'in /cerez.js dosyası).
+    API_BASE_URL ortam değişkeni yoksa (yerel derleme) atlanır."""
+    import os
+    api = os.environ.get("API_BASE_URL", "").strip().rstrip("/")
+    index = ROOT / "web/index.html"
+    if not api or not index.exists():
+        print("Web: çerez bildirimi atlandı (API_BASE_URL yok)")
+        return
+    s = index.read_text(encoding="utf-8")
+    if "/cerez.js" in s:
+        return
+    s = s.replace("</body>", f'  <script src="{api}/cerez.js" defer></script>\n</body>', 1)
+    index.write_text(s, encoding="utf-8")
+    print("Web: çerez bildirimi eklendi")
+
+
 if __name__ == "__main__":
     patch_app_name()
+    patch_web_cookie_banner()
     patch_android()
     patch_android_lint()
     patch_ios()

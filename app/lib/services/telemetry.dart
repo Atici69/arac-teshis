@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_client.dart';
+import 'consent.dart';
 
 /// Anonim kullanım kaydı (yönetim panelindeki özet için).
 /// Kişisel veri gönderilmez: yalnızca rastgele bir cihaz kimliği, platform,
@@ -57,6 +58,11 @@ class Telemetry {
   Future<void> _flush() async {
     _timer = null;
     if (_queue.isEmpty) return;
+    // Web'de çerez izni yoksa hiçbir şey gönderme ve cihaz kimliği oluşturma.
+    if (!await Consent.instance.analyticsAllowed()) {
+      _queue.clear();
+      return;
+    }
     final batch = List<Map<String, String>>.from(_queue.take(20));
     _queue.removeRange(0, batch.length);
     try {

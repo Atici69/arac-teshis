@@ -1,0 +1,31 @@
+<h1>Bilgi Güvenliği</h1>
+<p class="lead">Verilerini korumak için aldığımız teknik ve idari önlemler (KVKK m.12) ve güvenlik açığı bildirme yolu.</p>
+
+<h2>Teknik önlemler</h2>
+<ul>
+<li><strong>Şifreli bağlantı:</strong> Uygulama ile sunucularımız arasındaki tüm iletişim HTTPS (TLS) ile şifrelenir; tarayıcılara yalnızca HTTPS kullanmaları bildirilir (HSTS).</li>
+<li><strong>Veri en aza indirme:</strong> Hesap açtırmıyoruz; fotoğraf ve belirti metinlerini saklamıyoruz; konum kaydetmiyoruz; kart bilgisini hiç görmüyoruz.</li>
+<li><strong>Anahtarlar sunucuda:</strong> Yapay zekâ, harita ve ödeme hizmetlerinin gizli anahtarları yalnızca sunucuda durur; uygulamanın içinde bulunmaz.</li>
+<li><strong>Kötüye kullanıma karşı:</strong> IP başına istek sınırı, formlarda bot tuzağı, istek boyutu sınırı ve girdilerin doğrulanması.</li>
+<li><strong>Tarayıcı güvenliği:</strong> İçerik Güvenlik Politikası (CSP), çerçeve içinde açılmayı engelleme, MIME türü koklamayı engelleme ve sıkı yönlendiren (referrer) politikası.</li>
+<li><strong>Yönetim paneli:</strong> Güçlü şifre, yalnızca HTTPS'te gönderilen, JavaScript'in okuyamadığı (HttpOnly) ve başka sitelerden gönderilmeyen (SameSite=Strict) oturum çerezi, sınırlı oturum süresi, giriş denemesi sınırı ve CSRF koruması.</li>
+<li><strong>Ödeme:</strong> Kartla ödemeler PCI-DSS uyumlu lisanslı ödeme kuruluşunda yapılır; ödeme sonucu sunucu tarafında ödeme kuruluşundan ayrıca doğrulanır.</li>
+<li><strong>Yedekleme ve kayıt:</strong> Veritabanı düzenli yedeklenir; sunucu erişim kayıtları güvenlik amacıyla tutulur.</li>
+</ul>
+
+<h2>İdari önlemler</h2>
+<ul>
+<li>Kişisel verilere yalnızca işi gereği erişmesi gereken yetkililer erişir.</li>
+<li>Hizmet aldığımız firmalarla veri güvenliği yükümlülüklerini içeren sözleşmeler yapılır.</li>
+<li>Saklama süresi dolan veriler periyodik olarak silinir veya anonim hâle getirilir.</li>
+<li>Bir veri ihlali olursa, Kişisel Verileri Koruma Kurulu'na ve etkilenen kişilere mevzuatın öngördüğü sürede (Kurul kararı uyarınca 72 saat içinde) bildirim yapılır.</li>
+</ul>
+
+<h2>Güvenlik açığı bildir</h2>
+<p>Göstergem'de bir güvenlik açığı bulduysan lütfen <strong>{{SECURITY_EMAIL}}</strong> adresine yaz. Açığın nasıl tekrarlanacağını anlatman yeterli.</p>
+<ul>
+<li>Bildirimini en geç 3 iş günü içinde yanıtlarız ve düzeltme sürecinden haberdar ederiz.</li>
+<li>Açığı düzeltene kadar başkalarıyla paylaşmamanı rica ederiz.</li>
+<li>İyi niyetle, kullanıcı verilerine zarar vermeden, hizmeti aksatmadan ve yalnızca kendi verilerinle yapılan araştırmalar için hukuki yola başvurmayız.</li>
+</ul>
+<p>Makine tarafından okunabilir iletişim bilgisi: <a href="/.well-known/security.txt">security.txt</a></p>

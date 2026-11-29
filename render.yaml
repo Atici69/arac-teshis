@@ -26,6 +26,29 @@ services:
         sync: false
       - key: ADMIN_SESSION_SECRET    # panel oturum anahtarı, Render üretir
         generateValue: true
+      # Yasal sayfalardaki şirket bilgileri (bkz. YAYINA-ALMA.md › Yasal sayfalar)
+      - key: COMPANY_NAME
+        sync: false
+      - key: COMPANY_ADDRESS
+        sync: false
+      - key: COMPANY_TAX
+        sync: false
+      - key: COMPANY_MERSIS
+        sync: false
+      - key: COMPANY_EMAIL
+        sync: false
+      - key: COMPANY_PHONE
+        sync: false
+      - key: COMPANY_KEP
+        sync: false
+      - key: KVKK_EMAIL
+        sync: false
+      - key: SECURITY_EMAIL
+        sync: false
+      - key: SITE_URL
+        sync: false
+      - key: HOSTING_INFO
+        sync: false
       - key: NODE_NO_WARNINGS
         value: "1"
 # UYARI: Render ücretsiz planda disk kalıcı değildir; panel verileri (servisler, geri bildirimler,

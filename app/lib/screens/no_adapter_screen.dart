@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../services/api_client.dart';
 import '../services/telemetry.dart';
 import '../theme.dart';
+import '../widgets/ai_consent.dart';
 import '../widgets/common.dart';
 import 'diagnosis_result_screen.dart';
 import 'fault_detail_screen.dart';
@@ -65,6 +66,8 @@ class _PhotoTabState extends State<_PhotoTab> {
   }
 
   Future<void> _pick(ImageSource source) async {
+    if (!await ensureAiConsent(context)) return;
+    if (!mounted) return;
     final XFile? file;
     try {
       file = await _picker.pickImage(source: source, maxWidth: 1600, imageQuality: 80);
@@ -78,6 +81,8 @@ class _PhotoTabState extends State<_PhotoTab> {
 
   Future<void> _analyze(XFile file) async {
     if (!mounted) return;
+    // Kurtarılan fotoğrafta da rıza kontrolü (normalde çekmeden önce sorulmuştur).
+    if (!await ensureAiConsent(context) || !mounted) return;
     setState(() => _loading = true);
     try {
       final bytes = await file.readAsBytes();
@@ -239,6 +244,7 @@ class _SymptomTabState extends State<_SymptomTab> {
       showSnack(context, 'Aracında ne olduğunu biraz anlat.');
       return;
     }
+    if (!await ensureAiConsent(context) || !mounted) return;
     setState(() => _loading = true);
     try {
       final r = await ApiClient.instance.analyzeSymptoms(

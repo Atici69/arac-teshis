@@ -5,7 +5,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../main.dart';
+import '../services/consent.dart';
 import '../theme.dart';
+import 'terms_screen.dart';
 
 /// Açılış ekranı: gösterge halkası çizilir, ibre dönerek yerine oturur,
 /// ardından "Göstergem" yazısı ve slogan yumuşakça belirir.
@@ -81,10 +83,12 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(SplashScreen._seenKey, true);
     } catch (_) {}
+    // Kullanım koşulları kabul edilmediyse (veya değiştiyse) önce onay ekranı.
+    final accepted = await Consent.instance.termsAccepted();
     if (!mounted) return;
     Navigator.of(context).pushReplacement(PageRouteBuilder(
       transitionDuration: const Duration(milliseconds: 600),
-      pageBuilder: (_, __, ___) => const RootShell(),
+      pageBuilder: (_, __, ___) => accepted ? const RootShell() : const TermsScreen(),
       transitionsBuilder: (_, a, __, child) => FadeTransition(
         opacity: CurvedAnimation(parent: a, curve: Curves.easeOut),
         child: child,

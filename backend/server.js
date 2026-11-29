@@ -13,6 +13,7 @@ import http from 'node:http';
 
 import { handleAdmin, serveStatic } from './admin.js';
 import { makeStore, openDb } from './db.js';
+import { handleLegal, missingCompanyFields } from './legal.js';
 
 const PORT = Number(process.env.PORT || 8787);
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || '';
@@ -79,6 +80,9 @@ function send(res, status, data) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Cache-Control': 'no-store',
     'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
     'Access-Control-Allow-Headers': 'Content-Type',
     'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
@@ -464,7 +468,7 @@ function mockDetails(id) {
 
 const EVENT_TYPES = new Set([
   'app_open', 'scan', 'photo_analysis', 'symptom_analysis', 'code_lookup',
-  'service_search', 'service_contact', 'shop_open', 'adapter_connect',
+  'service_search', 'service_contact', 'shop_open', 'adapter_connect', 'terms_accept',
 ]);
 const DEVICE_RE = /^[A-Za-z0-9-]{8,64}$/;
 const CODE_RE = /^[PCBU][0-3][0-9A-F]{3}$/;
@@ -555,6 +559,8 @@ export const server = http.createServer(async (req, res) => {
       return serveStatic(res, 'servis-basvuru.html');
     }
     if (req.method === 'GET' && path === '/basvuru.js') return serveStatic(res, 'basvuru.js');
+    // Yasal sayfalar, çerez bildirimi ve security.txt
+    if (handleLegal(req, res, path)) return;
     if (req.method === 'GET' && path === '/style.css') return serveStatic(res, 'style.css');
     const handler = routes[path];
     if (!handler || req.method !== 'POST') throw new HttpError(404, 'Bulunamadı.');
@@ -571,4 +577,6 @@ export const server = http.createServer(async (req, res) => {
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
   server.listen(PORT, () => console.log(`Araç Teşhis backend :${PORT}${MOCK ? ' (MOCK)' : ''}`));
+  const missing = missingCompanyFields();
+  if (missing.length) console.warn(`UYARI: Yasal sayfalarda eksik şirket bilgisi: ${missing.join(', ')} (bkz. legal.js)`);
 }

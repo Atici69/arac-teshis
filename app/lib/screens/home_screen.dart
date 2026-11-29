@@ -7,6 +7,7 @@ import '../obd/obd_service.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'connect_sheet.dart';
+import 'legal_screen.dart';
 import 'no_adapter_screen.dart';
 import 'shop_screen.dart';
 import 'splash_screen.dart';
@@ -165,6 +166,15 @@ class HomeScreen extends StatelessWidget {
                 Expanded(child: Text('Yakındaki servisleri gör', style: TextStyle(fontWeight: FontWeight.w500))),
                 Text('Gör ›', style: TextStyle(color: AppColors.muted)),
               ]),
+            ),
+            const SizedBox(height: 20),
+            Center(
+              child: TextButton.icon(
+                icon: const Icon(Icons.shield_outlined, size: 16, color: AppColors.muted),
+                label: const Text('Yasal ve gizlilik', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                onPressed: () =>
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const LegalScreen())),
+              ),
             ),
           ],
         );

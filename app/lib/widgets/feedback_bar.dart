@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_client.dart';
+import '../services/consent.dart';
 import '../services/telemetry.dart';
 import '../theme.dart';
 import 'common.dart';
@@ -29,7 +30,8 @@ class _FeedbackBarState extends State<FeedbackBar> {
     setState(() => _sending = true);
     try {
       await ApiClient.instance.sendFeedback(
-        device: await Telemetry.instance.deviceId(),
+        // Web'de istatistik çerezine izin yoksa cihaz kimliği oluşturulmaz.
+        device: await Consent.instance.analyticsAllowed() ? await Telemetry.instance.deviceId() : 'web-anonim',
         kind: widget.kind,
         code: widget.code,
         helpful: helpful,

@@ -108,3 +108,50 @@ kursan da veriler kalır. Yedek: `docker run --rm -v arac-teshis-data:/d -v "$PW
 | "Çok fazla istek" | IP başına 10 dakikada 30 istek sınırı; `RATE_LIMIT` ile değiştirilebilir |
 
 Hata ayrıntıları Render'da servis › **Logs** sekmesinde görünür.
+
+
+---
+
+## Yasal sayfalar, çerez bildirimi ve güvenlik
+
+Backend şu sayfaları sunar (uygulamadaki *Yasal ve gizlilik* ekranı ve kabul ekranı bunlara bağlanır):
+
+| Adres | İçerik |
+|---|---|
+| `/yasal` | Tüm metinler + satıcı/veri sorumlusu künyesi |
+| `/yasal/kvkk` | KVKK Aydınlatma Metni |
+| `/yasal/gizlilik` | Gizlilik Politikası |
+| `/yasal/cerez` | Çerez Politikası |
+| `/yasal/kullanim-kosullari` | Kullanım Koşulları (araca izinli bağlanma, ön teşhis, sorumluluk) |
+| `/yasal/acik-riza` | Açık Rıza Metni (yapay zekâ ve harita için yurt dışı aktarım) |
+| `/yasal/on-bilgilendirme` | Ön Bilgilendirme Formu |
+| `/yasal/mesafeli-satis` | Mesafeli Satış Sözleşmesi |
+| `/yasal/iade` | İptal, İade ve Cayma |
+| `/yasal/guvenlik` | Bilgi güvenliği ve açık bildirme |
+| `/.well-known/security.txt` | Güvenlik iletişim bilgisi |
+| `/cerez.js` | Çerez bildirimi (web uygulamasına derlemede otomatik eklenir) |
+
+**Şirket bilgilerini ortam değişkeni olarak gir** (Render › Environment). Boş kalanlar sayfada
+sarı `[...]` olarak görünür ve sunucu açılışta uyarı yazar:
+
+| Değişken | Örnek |
+|---|---|
+| `COMPANY_NAME` | Ad Soyad / Şirket Unvanı |
+| `COMPANY_ADDRESS` | Açık adres |
+| `COMPANY_TAX` | Vergi dairesi ve numarası |
+| `COMPANY_MERSIS` | MERSİS no (şirketse) |
+| `COMPANY_EMAIL` | destek@gostergem.com.tr |
+| `COMPANY_PHONE` | 0 (xxx) xxx xx xx |
+| `COMPANY_KEP` | KEP adresi (varsa) |
+| `KVKK_EMAIL` | kvkk@gostergem.com.tr (boşsa COMPANY_EMAIL) |
+| `SECURITY_EMAIL` | guvenlik@gostergem.com.tr (boşsa COMPANY_EMAIL) |
+| `SITE_URL` | https://gostergem.com.tr |
+| `HOSTING_INFO` | Örn. "Natro Bilişim, sunucular Türkiye'de" |
+
+**Yayından önce yapılacaklar (hukuki):**
+- Metinleri bir avukata / KVKK danışmanına kontrol ettir; bu metinler şablon niteliğindedir.
+- VERBİS kaydı yükümlülüğünü kontrol et (çalışan sayısı ve ciroya göre muafiyet olabilir).
+- Yurt dışı aktarım (Anthropic, Google) için standart sözleşme imzalandıysa 5 iş günü içinde
+  Kurum'a bildir; imzalanmadıysa uygulamadaki açık rıza akışı kullanılır.
+- e-Ticaret yapıyorsan ETBİS kaydı yap.
+- Veritabanı yedeklemesini kur (Bilgi Güvenliği sayfası yedek alındığını söyler).
