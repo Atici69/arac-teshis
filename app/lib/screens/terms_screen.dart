@@ -22,19 +22,14 @@ class _TermsScreenState extends State<TermsScreen> {
   bool _ai = false;
   bool _saving = false;
 
-  static const _risks = <(IconData, String, String)>[
-    (Icons.info_outline_rounded, 'Sonuç bir ön teşhistir',
-        'Göstergem bilgi verir, servis muayenesinin yerini tutmaz. Yapay zekâ yorumları hatalı veya eksik olabilir.'),
-    (Icons.warning_amber_rounded, 'Güvenlik uyarılarını ciddiye al',
-        'Fren, direksiyon, hava yastığı, yağ basıncı ya da hararet uyarısında aracı kullanmayı bırak ve servise başvur.'),
-    (Icons.local_parking_rounded, 'Adaptörü park hâlinde tak',
-        'Adaptörü yalnızca araç güvenli şekilde park edilmişken tak veya çıkar. Sürüş sırasında uygulamaya bakma.'),
-    (Icons.verified_user_outlined, 'Araca izinli bağlan',
-        'Telefonu araca aracın sahibi ya da sahibinin izin verdiği kişi (ör. tamirci, servis çalışanı) bağlayabilir.'),
-    (Icons.delete_outline_rounded, 'Kod silmek arızayı gidermez',
-        'Arıza kodlarını yalnızca arıza giderildikten sonra sil; aksi hâlde sorun gizlenir ve muayeneyi etkileyebilir.'),
-    (Icons.handyman_outlined, 'Kararlar senin',
-        'Teşhise dayanarak yaptığın onarım, parça alımı ve sürüş kararları senin sorumluluğundadır.'),
+  // Kısa, tek satırlık risk maddeleri. Ayrıntılar Kullanım Koşulları sayfasında.
+  static const _risks = <(IconData, String)>[
+    (Icons.info_outline_rounded, 'Sonuç ön teşhistir; servis muayenesinin yerini tutmaz.'),
+    (Icons.warning_amber_rounded, 'Fren, hararet, yağ basıncı uyarısında aracı kullanma.'),
+    (Icons.local_parking_rounded, 'Adaptörü park hâlinde tak; sürerken ekrana bakma.'),
+    (Icons.verified_user_outlined, 'Araca sahibi ya da izin verdiği kişi (ör. tamirci) bağlanır.'),
+    (Icons.delete_outline_rounded, 'Arıza kodunu silmek arızayı gidermez.'),
+    (Icons.handyman_outlined, 'Onarım ve sürüş kararları senin sorumluluğunda.'),
   ];
 
   Future<void> _open(String slug) async {
@@ -58,94 +53,77 @@ class _TermsScreenState extends State<TermsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    const muted = TextStyle(fontSize: 12, height: 1.4, color: AppColors.muted);
     return Scaffold(
       body: SafeArea(
         child: Column(children: [
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+              padding: const EdgeInsets.fromLTRB(24, 28, 24, 8),
               children: [
                 const Text('Kullanmadan önce',
-                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.w300, letterSpacing: -0.3)),
-                const SizedBox(height: 6),
-                const Text('Göstergem\'i güvenle kullanman için bilmen gerekenler:',
-                    style: TextStyle(fontSize: 14, color: AppColors.muted)),
-                const SizedBox(height: 18),
-                Panel(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-                  child: Column(children: [
-                    for (var i = 0; i < _risks.length; i++) ...[
-                      if (i > 0) const Divider(height: 1, color: AppColors.border),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: const BoxDecoration(color: AppColors.accentBg, shape: BoxShape.circle),
-                            child: Icon(_risks[i].$1, size: 19, color: AppColors.navy),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(_risks[i].$2, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                              const SizedBox(height: 3),
-                              Text(_risks[i].$3,
-                                  style: const TextStyle(fontSize: 13, height: 1.45, color: AppColors.muted)),
-                            ]),
-                          ),
-                        ]),
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w300, letterSpacing: -0.2)),
+                const SizedBox(height: 4),
+                const Text('Göstergem\'i güvenle kullanman için kısaca:', style: muted),
+                const SizedBox(height: 16),
+                for (final r in _risks)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(children: [
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: const BoxDecoration(color: AppColors.accentBg, shape: BoxShape.circle),
+                        child: Icon(r.$1, size: 15, color: AppColors.navy),
                       ),
-                    ],
-                  ]),
-                ),
-                const SizedBox(height: 14),
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  _LinkChip('Kullanım Koşulları', () => _open('kullanim-kosullari')),
-                  _LinkChip('KVKK Aydınlatma Metni', () => _open('kvkk')),
-                  _LinkChip('Gizlilik', () => _open('gizlilik')),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(r.$2,
+                            style: const TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w400)),
+                      ),
+                    ]),
+                  ),
+                const SizedBox(height: 10),
+                Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  _TextLink('Kullanım Koşulları', () => _open('kullanim-kosullari')),
+                  const Text('·', style: muted),
+                  _TextLink('KVKK', () => _open('kvkk')),
+                  const Text('·', style: muted),
+                  _TextLink('Gizlilik', () => _open('gizlilik')),
                 ]),
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
+                const Divider(height: 1, color: AppColors.border),
+                const SizedBox(height: 6),
                 _CheckRow(
                   value: _accepted,
                   onChanged: (v) => setState(() => _accepted = v),
-                  child: const Text.rich(TextSpan(children: [
-                    TextSpan(text: 'Kullanım koşullarını ve yukarıdaki riskleri okudum, '),
-                    TextSpan(text: 'kabul ediyorum.', style: TextStyle(fontWeight: FontWeight.w600)),
-                  ])),
+                  child: const Text('Kullanım koşullarını ve riskleri okudum, kabul ediyorum.',
+                      style: TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w500)),
                 ),
-                const SizedBox(height: 18),
-                const Text('İSTEĞE BAĞLI',
-                    style: TextStyle(fontSize: 11, letterSpacing: 0.8, color: AppColors.muted, fontWeight: FontWeight.w500)),
-                const SizedBox(height: 8),
                 _CheckRow(
                   value: _ai,
                   onChanged: (v) => setState(() => _ai = v),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text(
-                      'Fotoğraf ve belirti teşhisi için, gönderdiğim fotoğraf ve metnin yurt dışındaki yapay zekâ '
-                      'hizmet sağlayıcısına (Anthropic, ABD) aktarılmasına açık rıza veriyorum.',
-                    ),
-                    const SizedBox(height: 4),
-                    GestureDetector(
-                      onTap: () => _open('acik-riza'),
-                      child: const Text('Açık Rıza Metni',
-                          style: TextStyle(fontSize: 13, decoration: TextDecoration.underline)),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Vermezsen yalnızca fotoğraf ve belirti teşhisi çalışmaz; daha sonra da verebilirsin.',
-                      style: TextStyle(fontSize: 12, color: AppColors.muted),
-                    ),
-                  ]),
+                  child: Text.rich(
+                    TextSpan(style: muted, children: [
+                      const TextSpan(text: 'İsteğe bağlı: ', style: TextStyle(fontWeight: FontWeight.w500)),
+                      const TextSpan(
+                          text: 'Fotoğraf ve belirtilerimin yapay zekâ teşhisi için yurt dışına (Anthropic, ABD) '
+                              'aktarılmasına açık rıza veriyorum. '),
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.baseline,
+                        baseline: TextBaseline.alphabetic,
+                        child: _TextLink('Açık Rıza Metni', () => _open('acik-riza')),
+                      ),
+                    ]),
+                  ),
                 ),
               ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
             child: AnimatedOpacity(
-              opacity: _accepted ? 1 : 0.5,
+              opacity: _accepted ? 1 : 0.45,
               duration: const Duration(milliseconds: 200),
               child: FilledButton(
                 onPressed: _accepted && !_saving ? _continue : null,
@@ -166,36 +144,45 @@ class _CheckRow extends StatelessWidget {
   const _CheckRow({required this.value, required this.onChanged, required this.child});
 
   @override
-  Widget build(BuildContext context) => Panel(
+  Widget build(BuildContext context) => InkWell(
+        borderRadius: BorderRadius.circular(12),
         onTap: () => onChanged(!value),
-        padding: const EdgeInsets.fromLTRB(8, 10, 16, 10),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Checkbox(
-            value: value,
-            onChanged: (v) => onChanged(v ?? false),
-            activeColor: AppColors.navy,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-          ),
-          const SizedBox(width: 4),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: DefaultTextStyle.merge(style: const TextStyle(fontSize: 14, height: 1.45), child: child),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(
+              width: 32,
+              height: 32,
+              child: Checkbox(
+                value: value,
+                onChanged: (v) => onChanged(v ?? false),
+                activeColor: AppColors.navy,
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                side: const BorderSide(color: Color(0xFFB8C2D1), width: 1.4),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+              ),
             ),
-          ),
-        ]),
+            const SizedBox(width: 8),
+            Expanded(child: Padding(padding: const EdgeInsets.only(top: 7), child: child)),
+          ]),
+        ),
       );
 }
 
-class _LinkChip extends StatelessWidget {
+class _TextLink extends StatelessWidget {
   final String text;
   final VoidCallback onTap;
-  const _LinkChip(this.text, this.onTap);
+  const _TextLink(this.text, this.onTap);
 
   @override
-  Widget build(BuildContext context) => ActionChip(
-        avatar: const Icon(Icons.open_in_new_rounded, size: 16, color: AppColors.navy),
-        label: Text(text),
-        onPressed: onTap,
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: Text(text,
+            style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.navy,
+                decoration: TextDecoration.underline,
+                decorationColor: AppColors.amber)),
       );
 }
