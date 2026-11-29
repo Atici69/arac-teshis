@@ -2,47 +2,46 @@ import 'package:flutter/material.dart';
 
 import '../config.dart';
 import '../main.dart';
-import '../obd/dtc_database.dart';
 import '../obd/models.dart';
 import '../obd/obd_service.dart';
+import '../services/garage.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import 'connect_sheet.dart';
+import 'checks_screen.dart';
+import 'garage_screen.dart';
 import 'legal_screen.dart';
 import 'no_adapter_screen.dart';
-import 'shop_screen.dart';
+import 'scan_screen.dart';
 import 'splash_screen.dart';
 
+/// Ana sayfa: "Şimdi ne yapmalıyım?" Araç kartı, uyarılar, arızayı bulma yolları ve hızlı kontroller.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final obd = ObdService.instance;
+    final g = Garage.instance;
     return ListenableBuilder(
-      listenable: obd,
+      listenable: Listenable.merge([obd, g]),
       builder: (context, _) {
-        final scan = obd.lastScan;
-        final infos = scan?.allCodes.map(lookupDtc).toList() ?? const <DtcInfo>[];
-        final urgent = infos.where((i) => i.severity == Severity.urgent).length;
-        final watch = infos.length - urgent;
-        final score = scan == null ? null : (100 - urgent * 25 - watch * 10).clamp(0, 100);
-
+        final v = g.active;
+        final alerts = v == null ? const <GarageAlert>[] : g.alerts(v);
         return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
           children: [
             Row(children: [
               SizedBox(
-                width: 28,
-                height: 28,
+                width: 26,
+                height: 26,
                 child: CustomPaint(painter: GaugeLogoPainter(ringColor: AppColors.navy)),
               ),
               const SizedBox(width: 9),
-              const Text('Göstergem', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w300, letterSpacing: -0.2)),
-              if (AppConfig.demoMode) ...[
-                const Spacer(),
+              const Text('Göstergem', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w300, letterSpacing: -0.2)),
+              const Spacer(),
+              if (AppConfig.demoMode)
                 Tooltip(
-                  message: 'Sunucu henüz bağlı değil; fotoğraf ve belirti teşhisinde örnek sonuç gösterilir.',
+                  message: 'Sunucu henüz bağlı değil; teşhislerde örnek sonuç gösterilir.',
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(color: AppColors.accentBg, borderRadius: BorderRadius.circular(999)),
@@ -50,107 +49,58 @@ class HomeScreen extends StatelessWidget {
                         style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.warn)),
                   ),
                 ),
-              ],
             ]),
-            const SizedBox(height: 18),
-            Text(obd.connectedName ?? 'Aracım',
-                style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w500)),
-            const SizedBox(height: 14),
-            _ConnectionPill(obd: obd),
-            const SizedBox(height: 18),
-            Panel(
-              padding: const EdgeInsets.all(20),
-              child: Row(children: [
-                SizedBox(
-                  width: 96,
-                  height: 96,
-                  child: Stack(alignment: Alignment.center, children: [
-                    SizedBox.expand(
-                      child: CircularProgressIndicator(
-                        value: (score ?? 0) / 100,
-                        strokeWidth: 9,
-                        backgroundColor: AppColors.border,
-                        color: score == null
-                            ? AppColors.border
-                            : urgent > 0
-                                ? AppColors.danger
-                                : watch > 0
-                                    ? AppColors.warn
-                                    : AppColors.ok,
-                      ),
-                    ),
-                    Text(score?.toString() ?? '–',
-                        style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w600)),
-                  ]),
-                ),
-                const SizedBox(width: 20),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Araç sağlığı', style: TextStyle(fontSize: 13, color: AppColors.muted)),
-                    const SizedBox(height: 6),
-                    Text(
-                      scan == null
-                          ? 'Henüz tarama yapılmadı'
-                          : infos.isEmpty
-                              ? 'Kayıtlı arıza yok'
-                              : '${infos.length} arıza bulundu',
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-                    ),
-                    if (scan != null) ...[
-                      const SizedBox(height: 6),
-                      Text('Son tarama: ${_ago(scan.at)}',
-                          style: const TextStyle(fontSize: 13, color: AppColors.muted)),
-                    ],
-                  ]),
-                ),
-              ]),
-            ),
             const SizedBox(height: 16),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(999),
-                boxShadow: softShadow(AppColors.amber, 0.85),
-              ),
-              child: FilledButton.icon(
-                icon: const Icon(Icons.search),
-                label: Text(obd.isReady ? 'Arıza Taraması Başlat' : 'Adaptöre Bağlan ve Tara'),
-                onPressed: () async {
-                  if (!ObdService.isSupportedPlatform) {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const NoAdapterScreen()));
-                    return;
-                  }
-                  if (!obd.isReady && !await showConnectSheet(context)) return;
-                  if (!context.mounted) return;
-                  RootShell.of(context)?.goTo(1);
-                },
-              ),
-            ),
-            const SizedBox(height: 22),
-            const SectionLabel('Adaptörsüz tespit'),
+            _VehicleCard(g: g, v: v, obd: obd),
+            if (alerts.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              for (final a in alerts.take(3)) _AlertRow(a),
+            ],
+            const SizedBox(height: 18),
+            const Text('Arızanı bul', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+            const SizedBox(height: 10),
             Row(children: [
-              Expanded(
-                child: _ActionCard(
-                  icon: Icons.photo_camera_outlined,
-                  title: 'Kamerayla',
-                  subtitle: 'Yanan lambanın fotoğrafını çek',
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const NoAdapterScreen(initialTab: 0))),
-                ),
+              _FindTile(
+                icon: Icons.settings_input_component_outlined,
+                label: 'Adaptör',
+                primary: true,
+                onTap: () => openScan(context),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _ActionCard(
-                  icon: Icons.notes_rounded,
-                  title: 'Yazarak',
-                  subtitle: 'Arıza kodu ya da belirti',
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const NoAdapterScreen(initialTab: 1))),
-                ),
+              const SizedBox(width: 10),
+              _FindTile(
+                icon: Icons.photo_camera_outlined,
+                label: 'Kamera',
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NoAdapterScreen(initialTab: 0))),
               ),
+              const SizedBox(width: 10),
+              _FindTile(
+                icon: Icons.notes_rounded,
+                label: 'Yazı',
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NoAdapterScreen(initialTab: 1))),
+              ),
+              const SizedBox(width: 10),
+              _FindTile(icon: Icons.graphic_eq_rounded, label: 'Ses', onTap: () => _soundSoon(context)),
             ]),
-            const SizedBox(height: 12),
+            const SizedBox(height: 18),
+            const Text('Hızlı kontroller', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+            const SizedBox(height: 10),
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              childAspectRatio: 2.0,
+              children: [
+                _CheckTile('Yola hazır mı?', 'Uzun yol öncesi kontrol', CheckKind.road),
+                _CheckTile('Muayeneden geçer mi?', 'TÜVTÜRK ön kontrolü', CheckKind.inspection),
+                _CheckTile('Araç alırken', 'Gizli ve silinmiş arızalar', CheckKind.buyer),
+                _CheckTile('Test sürüşü', 'Sürüşü kaydet, özetlesin', CheckKind.drive),
+              ],
+            ),
+            const SizedBox(height: 14),
             Panel(
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ShopScreen())),
+              onTap: () => RootShell.of(context)?.goTo(3),
               padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
               child: Row(children: [
                 const Expanded(
@@ -169,24 +119,12 @@ class HomeScreen extends StatelessWidget {
                 ),
               ]),
             ),
-            const SizedBox(height: 12),
-            Panel(
-              onTap: () => RootShell.of(context)?.goTo(3),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: const Row(children: [
-                Icon(Icons.place_outlined, color: AppColors.ok),
-                SizedBox(width: 12),
-                Expanded(child: Text('Yakındaki servisleri gör', style: TextStyle(fontWeight: FontWeight.w500))),
-                Text('Gör ›', style: TextStyle(color: AppColors.muted)),
-              ]),
-            ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             Center(
               child: TextButton.icon(
                 icon: const Icon(Icons.shield_outlined, size: 16, color: AppColors.muted),
                 label: const Text('Yasal ve gizlilik', style: TextStyle(color: AppColors.muted, fontSize: 13)),
-                onPressed: () =>
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const LegalScreen())),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LegalScreen())),
               ),
             ),
           ],
@@ -195,70 +133,198 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  static String _ago(DateTime t) {
-    final d = DateTime.now().difference(t);
-    if (d.inMinutes < 1) return 'az önce';
-    if (d.inHours < 1) return '${d.inMinutes} dk önce';
-    if (d.inDays < 1) return '${d.inHours} sa önce';
-    return '${d.inDays} gün önce';
-  }
+  static void _soundSoon(BuildContext context) => showDialog<void>(
+        context: context,
+        builder: (d) => AlertDialog(
+          backgroundColor: AppColors.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: const Text('Sesle teşhis', style: TextStyle(fontWeight: FontWeight.w500)),
+          content: const Text(
+            'Motor, fren veya süspansiyon sesini kaydedip yorumlatma özelliği hazırlanıyor. '
+            'Şimdilik sesi "Yazı" bölümünde tarif edebilirsin (örn. "soğukken motordan tıkırtı geliyor").',
+            style: TextStyle(fontSize: 14, height: 1.5),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d), child: const Text('Kapat')),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(d);
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const NoAdapterScreen(initialTab: 2)));
+              },
+              child: const Text('Tarif et'),
+            ),
+          ],
+        ),
+      );
 }
 
-class _ConnectionPill extends StatelessWidget {
+/// Adaptörle tarama ekranını açar.
+void openScan(BuildContext context) => Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Scaffold(appBar: AppBar(title: const Text('Adaptörle tarama')), body: const SafeArea(child: ScanScreen())),
+      ),
+    );
+
+class _VehicleCard extends StatelessWidget {
+  final Garage g;
+  final Vehicle? v;
   final ObdService obd;
-  const _ConnectionPill({required this.obd});
+  const _VehicleCard({required this.g, required this.v, required this.obd});
 
   @override
   Widget build(BuildContext context) {
-    final (text, color, bg) = !ObdService.isSupportedPlatform
-        ? ('Web sürümü · adaptör mobil uygulamada', AppColors.info, AppColors.infoBg)
-        : switch (obd.state) {
-            ObdState.ready => ('Adaptör bağlı · Bluetooth LE', AppColors.ok, AppColors.okBg),
-            ObdState.connecting || ObdState.initializing => ('Bağlanıyor…', AppColors.warn, AppColors.warnBg),
-            _ => ('Adaptör bağlı değil', AppColors.muted, AppColors.surface),
-          };
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
+    final score = v == null ? null : g.healthScore(v!);
+    final connected = obd.isReady;
+    return Material(
+      color: AppColors.navy,
+      borderRadius: BorderRadius.circular(24),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(24),
+        onTap: () {
+          garageTab.value = 0;
+          RootShell.of(context)?.goTo(1);
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Row(children: [
+            SizedBox(
+              width: 68,
+              height: 68,
+              child: Stack(alignment: Alignment.center, children: [
+                SizedBox.expand(
+                  child: CircularProgressIndicator(
+                    value: (score ?? 0) / 100,
+                    strokeWidth: 5,
+                    strokeCap: StrokeCap.round,
+                    backgroundColor: const Color(0xFF24364F),
+                    color: score == null
+                        ? const Color(0xFF24364F)
+                        : score >= 80
+                            ? const Color(0xFF7FE0A8)
+                            : score >= 50
+                                ? AppColors.amber
+                                : const Color(0xFFFF8A80),
+                  ),
+                ),
+                Text(score?.toString() ?? '–',
+                    style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w300)),
+              ]),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(g.mode == AppMode.surucu ? 'ARACIM' : g.mode == AppMode.usta ? 'SEÇİLİ MÜŞTERİ ARACI' : 'SEÇİLİ ARAÇ',
+                    style: const TextStyle(color: Color(0xFFB8C2D1), fontSize: 11, letterSpacing: 0.8)),
+                const SizedBox(height: 3),
+                Text(v?.title ?? 'Aracını ekle',
+                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w500)),
+                const SizedBox(height: 3),
+                Text(
+                  score == null ? 'Sağlık puanı için adaptörle tara' : 'Sağlık puanı · karneyi gör',
+                  style: const TextStyle(color: Color(0xFFC9D2DE), fontSize: 12, fontWeight: FontWeight.w300),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: connected ? const Color(0x247FE0A8) : const Color(0xFF18283F),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(connected ? 'Adaptör bağlı' : 'Adaptör bağlı değil',
+                      style: TextStyle(fontSize: 11, color: connected ? const Color(0xFF8FE8B4) : const Color(0xFFB8C2D1))),
+                ),
+              ]),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: Color(0xFFC9D2DE)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _AlertRow extends StatelessWidget {
+  final GarageAlert a;
+  const _AlertRow(this.a);
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (a.severity) {
+      Severity.urgent => AppColors.danger,
+      Severity.watch => AppColors.amber,
+      Severity.info => AppColors.info,
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Panel(
+        onTap: () {
+          garageTab.value = a.tab;
+          RootShell.of(context)?.goTo(1);
+        },
+        padding: const EdgeInsets.fromLTRB(14, 11, 10, 11),
+        child: Row(children: [
           Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-          const SizedBox(width: 8),
-          Text(text, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: color)),
+          const SizedBox(width: 12),
+          Expanded(child: Text(a.text, style: const TextStyle(fontSize: 13))),
+          const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.muted),
         ]),
       ),
     );
   }
 }
 
-class _ActionCard extends StatelessWidget {
+class _FindTile extends StatelessWidget {
   final IconData icon;
-  final String title;
-  final String subtitle;
+  final String label;
+  final bool primary;
   final VoidCallback onTap;
-  const _ActionCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
+  const _FindTile({required this.icon, required this.label, required this.onTap, this.primary = false});
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: Material(
+          color: primary ? AppColors.amber : AppColors.surface,
+          borderRadius: BorderRadius.circular(20),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: primary ? softShadow(AppColors.amber, 0.7) : softShadow(),
+              ),
+              child: Column(children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(color: primary ? AppColors.navy : const Color(0xFFEEF2F8), shape: BoxShape.circle),
+                  child: Icon(icon, size: 21, color: primary ? AppColors.amber : AppColors.navy),
+                ),
+                const SizedBox(height: 8),
+                Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+              ]),
+            ),
+          ),
+        ),
+      );
+}
+
+class _CheckTile extends StatelessWidget {
+  final String title;
+  final String sub;
+  final CheckKind kind;
+  const _CheckTile(this.title, this.sub, this.kind);
 
   @override
   Widget build(BuildContext context) => Panel(
-        onTap: onTap,
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: const BoxDecoration(color: Color(0xFFEEF2F8), shape: BoxShape.circle),
-            child: Icon(icon, size: 22, color: AppColors.navy),
-          ),
-          const SizedBox(height: 14),
-          Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 3),
-          Text(subtitle, style: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.muted)),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChecksScreen(kind: kind))),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+          Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 2),
+          Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, height: 1.3, color: AppColors.muted)),
         ]),
       );
 }

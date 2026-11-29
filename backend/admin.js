@@ -92,7 +92,7 @@ function json(res, status, data, extra = {}) {
  * /admin ve /admin/api/* isteklerini işler. İşlediyse true döner.
  * readJson: gövdeyi okuyan fonksiyon; ip: istemci IP'si.
  */
-export async function handleAdmin(req, res, urlPath, { store, readJson, ip }) {
+export async function handleAdmin(req, res, urlPath, { store, readJson, ip, features }) {
   if (urlPath === '/admin' || urlPath === '/admin/') {
     if (!adminPassword()) {
       res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
@@ -181,6 +181,18 @@ export async function handleAdmin(req, res, urlPath, { store, readJson, ip }) {
   if (fb && method === 'PATCH') {
     const ok = store.setFeedbackStatus(fb[1], (await readJson(req)).status);
     json(res, ok ? 200 : 404, ok ? { ok: true } : { error: 'Kayıt bulunamadı.' });
+    return true;
+  }
+
+  // Teklif istekleri, fiyat kontrolleri ve "ustaya sor" mesajları
+  if (route === 'quotes' && method === 'GET' && features) {
+    json(res, 200, { quotes: features.listQuotes(), open: features.newQuoteCount() });
+    return true;
+  }
+  const qt = route.match(/^quotes\/(\d+)$/);
+  if (qt && method === 'PATCH' && features) {
+    const r = features.updateQuote(qt[1], await readJson(req));
+    json(res, r.ok ? 200 : 404, r.ok ? r : { error: 'Kayıt bulunamadı.' });
     return true;
   }
 

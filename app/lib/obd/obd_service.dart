@@ -429,6 +429,51 @@ class ObdService extends ChangeNotifier {
     return r.replaceAll(' ', '').contains('44');
   }
 
+  /// Arıza lambası ve emisyon hazırlık testleri (TÜVTÜRK ön kontrolü için).
+  Future<MonitorStatus?> readMonitors() async {
+    final b = pidBytes(await send('0101'), '01', count: 4);
+    if (b == null) return null;
+    final a = b[0], bb = b[1], c = b[2], d = b[3];
+    final diesel = (bb & 0x08) != 0;
+    final m = <String, bool>{};
+    // Ortak testler: B baytı (bit 0-2 destek, bit 4-6 tamamlanmadı)
+    const common = ['Tekleme', 'Yakıt sistemi', 'Parçalar'];
+    for (var i = 0; i < 3; i++) {
+      if ((bb >> i) & 1 == 1) m[common[i]] = ((bb >> (i + 4)) & 1) == 0;
+    }
+    final names = diesel
+        ? ['NMHC katalizör', 'NOx/SCR', '', 'Turbo basıncı', '', 'Egzoz gazı sensörü', 'Partikül filtresi (DPF)', 'EGR/VVT']
+        : ['Katalizör', 'Isıtmalı katalizör', 'Buharlaşma (EVAP)', 'İkincil hava', 'Klima gazı', 'Oksijen sensörü', 'Oksijen sensörü ısıtıcı', 'EGR/VVT'];
+    for (var i = 0; i < 8; i++) {
+      if (names[i].isEmpty) continue;
+      if ((c >> i) & 1 == 1) m[names[i]] = ((d >> i) & 1) == 0;
+    }
+    return MonitorStatus(milOn: (a & 0x80) != 0, dtcCount: a & 0x7F, diesel: diesel, monitors: m);
+  }
+
+  /// Kodlar silindikten sonra gidilen km ve ısınma sayısı.
+  Future<SinceClear> readSinceClear() async {
+    final dist = pidBytes(await send('0131'), '31', count: 2);
+    final warm = pidBytes(await send('0130'), '30');
+    return SinceClear(km: dist == null ? null : dist[0] * 256 + dist[1], warmups: warm?.first);
+  }
+
+  /// Motor beynindeki kilometre (PID A6, yeni araçlarda). Desteklenmiyorsa null.
+  Future<int?> readOdometer() async {
+    final b = pidBytes(await send('01A6'), 'A6', count: 4);
+    if (b == null) return null;
+    return ((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) ~/ 10;
+  }
+
+  /// Hibrit/elektrikli batarya kalan ömrü % (PID 5B). Desteklenmiyorsa null.
+  Future<double?> readHybridBattery() async {
+    final b = pidBytes(await send('015B'), '5B');
+    return b == null ? null : b.first * 100 / 255;
+  }
+
+  /// Akü / şarj voltajı.
+  Future<double?> readVoltage() async => parseVoltage(await send('ATRV'));
+
   Future<LiveSnapshot> readLive() async {
     return LiveSnapshot(
       rpm: parseRpm(await send('010C')),

@@ -4,6 +4,7 @@ import '../obd/dtc_database.dart';
 import '../obd/models.dart';
 import '../obd/obd_service.dart';
 import '../services/telemetry.dart';
+import '../services/garage.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'connect_sheet.dart';
@@ -28,6 +29,7 @@ class _ScanScreenState extends State<ScanScreen> {
     try {
       final r = await obd.readFaults();
       final codes = r.allCodes.take(10).toList();
+      await _record(r);
       if (codes.isEmpty) {
         Telemetry.instance.track('scan');
       } else {
@@ -40,6 +42,30 @@ class _ScanScreenState extends State<ScanScreen> {
     } finally {
       if (mounted) setState(() => _scanning = false);
     }
+  }
+
+  /// Taramayı aracın karnesine yazar; destekleniyorsa kilometre ve akü voltajını da okur.
+  Future<void> _record(ScanResultData r) async {
+    final garage = Garage.instance;
+    final v = await garage.ensureActive();
+    try {
+      final km = await obd.readOdometer();
+      if (km != null && km > 0) await garage.setEcuKm(v, km);
+      final volts = await obd.readVoltage();
+      if (volts != null) await garage.setBattery(v, volts);
+    } catch (_) {/* desteklemeyen araç */}
+    final infos = r.allCodes.map(lookupDtc).toList();
+    final worst = infos.isEmpty
+        ? null
+        : infos.map((i) => i.severity).reduce((a, b) => a.index <= b.index ? a : b);
+    await garage.addHistory(
+      kind: 'scan',
+      title: infos.isEmpty ? 'Tarama · sorun yok' : 'Tarama · ${infos.length} arıza kodu',
+      detail: infos.map((i) => '${i.code} ${i.title}').join('\n'),
+      codes: r.allCodes,
+      severity: worst,
+      vehicle: v,
+    );
   }
 
   Future<void> _clear() async {

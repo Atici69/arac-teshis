@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../services/api_client.dart';
+import '../services/garage.dart';
 import '../services/telemetry.dart';
 import '../theme.dart';
 import '../widgets/ai_consent.dart';
@@ -89,6 +90,7 @@ class _PhotoTabState extends State<_PhotoTab> {
       final mime = file.mimeType ?? (file.name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg');
       final result = await ApiClient.instance.analyzeDashboardPhoto(bytes, mime);
       Telemetry.instance.track('photo_analysis', category: result.serviceCategory);
+      await recordDiagnosis('photo', 'Fotoğraf teşhisi', result);
       if (!mounted) return;
       Navigator.push(context, MaterialPageRoute(
         builder: (_) => DiagnosisResultScreen(result: result, fromPhoto: true),
@@ -252,6 +254,7 @@ class _SymptomTabState extends State<_SymptomTab> {
         vehicle: _vehicle.text.trim().isEmpty ? null : _vehicle.text.trim(),
       );
       Telemetry.instance.track('symptom_analysis', category: r.serviceCategory);
+      await recordDiagnosis('symptom', 'Belirti teşhisi', r);
       if (!mounted) return;
       Navigator.push(context, MaterialPageRoute(builder: (_) => DiagnosisResultScreen(result: r)));
     } catch (e) {
@@ -355,4 +358,17 @@ class _CornerPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _CornerPainter old) => old.a != a;
+}
+
+/// Fotoğraf / belirti teşhisini aracın karnesine yazar.
+Future<void> recordDiagnosis(String kind, String title, DiagnosisResult r) async {
+  final sev = r.findings.isEmpty
+      ? null
+      : r.findings.map((f) => f.severity).reduce((a, b) => a.index <= b.index ? a : b);
+  await Garage.instance.addHistory(
+    kind: kind,
+    title: r.findings.isEmpty ? title : '$title · ${r.findings.map((f) => f.name).take(2).join(', ')}',
+    detail: r.summary,
+    severity: sev,
+  );
 }

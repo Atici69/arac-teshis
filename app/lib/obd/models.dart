@@ -65,3 +65,26 @@ class LiveSnapshot {
     this.batteryV,
   });
 }
+
+
+/// Mod 01 PID 01: arıza lambası, kod sayısı ve emisyon hazırlık testleri.
+class MonitorStatus {
+  final bool milOn;
+  final int dtcCount;
+  final bool diesel;
+  /// Desteklenen hazırlık testleri → tamamlandı mı?
+  final Map<String, bool> monitors;
+  const MonitorStatus({required this.milOn, required this.dtcCount, required this.diesel, required this.monitors});
+
+  int get incomplete => monitors.values.where((ok) => !ok).length;
+}
+
+/// Kodlar silindikten sonra geçen mesafe ve ısınma sayısı (PID 31 ve 30).
+class SinceClear {
+  final int? km;
+  final int? warmups;
+  const SinceClear({this.km, this.warmups});
+
+  /// Kodlar yakın zamanda silinmiş gibi mi? (ikinci el kontrolünde önemli)
+  bool get recentlyCleared => (km != null && km! < 200) || (warmups != null && warmups! < 15);
+}

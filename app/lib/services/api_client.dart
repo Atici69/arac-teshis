@@ -210,4 +210,61 @@ class ApiClient {
   Future<ServiceDetails> serviceDetails(String id) async {
     return ServiceDetails.fromJson(await _post('/api/service-details', {'id': id}));
   }
+
+  // ---------------------------------------------------------------- yeni özellikler
+
+  /// Araç raporu linki oluşturur; tam adresi döndürür.
+  Future<String> createReport(Map<String, dynamic> body) async {
+    final j = await _post('/api/reports', body);
+    final path = j['path'] as String? ?? '/rapor/${j['id']}';
+    return AppConfig.demoMode ? 'https://gostergem.com.tr$path' : _base.resolve(path).toString();
+  }
+
+  /// Parça + işçilik fiyat aralığı (TL). Kod veya onarım adıyla.
+  Future<CostEstimate> costEstimate({String? code, String? repair, String? vehicle}) async {
+    final j = await _post('/api/cost-estimate', {'code': code, 'repair': repair, 'vehicle': vehicle});
+    return CostEstimate(
+      min: (j['min'] as num?)?.toInt() ?? 0,
+      max: (j['max'] as num?)?.toInt() ?? 0,
+      items: [for (final x in (j['items'] as List? ?? const [])) x.toString()],
+      note: j['note'] as String? ?? '',
+    );
+  }
+
+  /// Bu kod gerçekte neyle çözüldü? (kullanıcıların bildirdikleri)
+  Future<FixStats> fixStats(String code) async {
+    final j = await _post('/api/fix-stats', {'code': code});
+    return FixStats(
+      total: (j['total'] as num?)?.toInt() ?? 0,
+      fixes: [
+        for (final f in (j['fixes'] as List? ?? const []))
+          (fix: (f as Map)['fix'].toString(), pct: (f['pct'] as num?)?.toInt() ?? 0)
+      ],
+      options: [for (final o in (j['options'] as List? ?? const [])) o.toString()],
+    );
+  }
+
+  Future<void> addFix(String code, String fix, {String? device}) async {
+    await _post('/api/fixes', {'code': code, 'fix': fix, 'device': device});
+  }
+
+  /// Teklif isteği / fiyat kontrolü / ustaya sor.
+  Future<void> sendQuote(Map<String, dynamic> body) async {
+    await _post('/api/quotes', body);
+  }
+}
+
+class CostEstimate {
+  final int min;
+  final int max;
+  final List<String> items;
+  final String note;
+  const CostEstimate({required this.min, required this.max, this.items = const [], this.note = ''});
+}
+
+class FixStats {
+  final int total;
+  final List<({String fix, int pct})> fixes;
+  final List<String> options;
+  const FixStats({required this.total, required this.fixes, required this.options});
 }

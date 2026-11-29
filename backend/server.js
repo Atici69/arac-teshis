@@ -13,6 +13,7 @@ import http from 'node:http';
 
 import { handleAdmin, serveStatic } from './admin.js';
 import { makeStore, openDb } from './db.js';
+import { FeatureError, handleReportPage, initFeatures } from './features.js';
 import { handleLegal, missingCompanyFields } from './legal.js';
 
 const PORT = Number(process.env.PORT || 8787);
@@ -33,6 +34,7 @@ const PLACES_SEARCH_USD = Number(process.env.PLACES_SEARCH_USD || 0.032); // Nea
 const PLACES_DETAILS_USD = Number(process.env.PLACES_DETAILS_USD || 0.02); // Place Details, servis başına
 
 export const store = makeStore(openDb(process.env.DB_PATH));
+export const features = initFeatures(store.db);
 
 // ------------------------------------------------------------------ yardımcılar
 
@@ -171,7 +173,7 @@ const DIAG_SCHEMA = `{"summary": "1-2 cümle genel değerlendirme",
  "findings": [{"name": "Lamba veya olası sorun adı", "color": "kırmızı|sarı|yeşil|mavi|bilinmiyor",
    "severity": "urgent|watch|info", "meaning": "Ne anlama geliyor (1-2 cümle)", "advice": "Ne yapmalı (1 cümle)"}]}`;
 
-async function askClaude(content, maxTokens = 1200) {
+async function askClaude(content, maxTokens = 1200, system = SYSTEM) {
   if (!ANTHROPIC_API_KEY) throw new HttpError(503, 'Yapay zekâ servisi yapılandırılmamış.');
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
@@ -183,7 +185,7 @@ async function askClaude(content, maxTokens = 1200) {
     body: JSON.stringify({
       model: ANTHROPIC_MODEL,
       max_tokens: maxTokens,
-      system: SYSTEM,
+      system,
       messages: [{ role: 'user', content }],
     }),
   });
@@ -530,6 +532,43 @@ function serviceApplication(body) {
   return { ok: true };
 }
 
+// ------------------------------------------------------------------ fiyat tahmini
+
+const COST_SYSTEM = `Sen Türkiye'deki oto tamir fiyatlarını bilen deneyimli bir servis danışmanısın.
+Verilen arıza için, Türkiye'de özel (yetkili olmayan) serviste güncel ortalama parça + işçilik toplamını Türk lirası olarak
+gerçekçi bir aralıkla tahmin et. Emin değilsen aralığı geniş tut. Sadece istenen JSON'u döndür.`;
+const costCache = new TtlCache(3000, 7 * DAY);
+
+async function costEstimate(body) {
+  const code = String(body.code || '').toUpperCase().trim();
+  const repair = String(body.repair || '').slice(0, 120).trim();
+  if (!CODE_RE.test(code) && repair.length < 3) throw new HttpError(400, 'Arıza kodu veya onarım adı gerekli.');
+  const vehicle = body.vehicle ? String(body.vehicle).slice(0, 120) : 'belirtilmedi';
+  if (MOCK) return { min: 1500, max: 4500, items: ['[ÖRNEK] Parça', '[ÖRNEK] İşçilik'], note: '[ÖRNEK] Deneme modu tahmini.' };
+  const key = `${code}|${repair.toLowerCase()}|${vehicle.toLowerCase()}`;
+  const cached = costCache.get(key);
+  if (cached) {
+    store.addUsage({ kind: 'ai', cached: true });
+    return cached;
+  }
+  const j = await askClaude([{
+    type: 'text',
+    text: `Arıza: ${code || repair}\nAraç: ${vehicle}\n
+En olası onarım için parça + işçilik toplam fiyat aralığını ver. Şu JSON biçiminde cevap ver:
+{"min": 0, "max": 0, "items": ["Kalem ve yaklaşık payı, kısa"], "note": "Fiyatı ne değiştirir (1 cümle)"}`,
+  }], 500, COST_SYSTEM);
+  const min = Math.max(0, Math.round(Number(j.min) || 0));
+  const max = Math.max(min, Math.round(Number(j.max) || 0));
+  if (!max) throw new HttpError(502, 'Fiyat tahmini yapılamadı.');
+  const result = {
+    min, max,
+    items: (Array.isArray(j.items) ? j.items : []).slice(0, 5).map((x) => String(x).slice(0, 80)),
+    note: String(j.note || '').slice(0, 240),
+  };
+  costCache.set(key, result);
+  return result;
+}
+
 const routes = {
   '/api/analyze-photo': analyzePhoto,
   '/api/analyze-symptom': analyzeSymptom,
@@ -539,6 +578,11 @@ const routes = {
   '/api/events': recordEvents,
   '/api/feedback': recordFeedback,
   '/api/service-applications': serviceApplication,
+  '/api/cost-estimate': costEstimate,
+  '/api/reports': (b) => features.createReport(b),
+  '/api/fixes': (b) => features.addFix(b),
+  '/api/fix-stats': (b) => features.fixStats(b),
+  '/api/quotes': (b) => features.addQuote(b),
 };
 
 export const server = http.createServer(async (req, res) => {
@@ -553,7 +597,7 @@ export const server = http.createServer(async (req, res) => {
     });
     if (path === '/admin' || path.startsWith('/admin/')) {
       const ip = clientIp(req);
-      if (await handleAdmin(req, res, path, { store, readJson, ip })) return;
+      if (await handleAdmin(req, res, path, { store, readJson, ip, features })) return;
     }
     if (req.method === 'GET' && (path === '/servis-basvuru' || path === '/servis-basvuru/')) {
       return serveStatic(res, 'servis-basvuru.html');
@@ -561,15 +605,16 @@ export const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && path === '/basvuru.js') return serveStatic(res, 'basvuru.js');
     // Yasal sayfalar, çerez bildirimi ve security.txt
     if (handleLegal(req, res, path)) return;
+    if (handleReportPage(req, res, path, features)) return;
     if (req.method === 'GET' && path === '/style.css') return serveStatic(res, 'style.css');
     const handler = routes[path];
     if (!handler || req.method !== 'POST') throw new HttpError(404, 'Bulunamadı.');
-    const light = path === '/api/events' || path === '/api/feedback';
+    const light = path === '/api/events' || path === '/api/feedback' || path === '/api/fix-stats';
     rateLimit(req, light ? 'light' : 'main', light ? LIGHT_LIMIT : LIMIT);
     const body = await readJson(req);
     send(res, 200, await handler(body));
   } catch (e) {
-    const status = e instanceof HttpError ? e.status : 500;
+    const status = e instanceof HttpError || e instanceof FeatureError ? e.status : 500;
     if (status === 500) console.error(e);
     send(res, status, { error: status === 500 ? 'Beklenmeyen bir hata oluştu.' : e.message });
   }

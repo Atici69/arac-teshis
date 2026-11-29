@@ -75,6 +75,21 @@ Map<String, dynamic> demoResponse(String path, Map<String, dynamic> body) {
       };
     case '/api/service-details':
       return {'phone': null, 'openNow': true, 'rating': null};
+    case '/api/reports':
+      return {'ok': true, 'id': 'ornek', 'path': '/rapor/ornek'};
+    case '/api/cost-estimate':
+      return {
+        'min': 1500,
+        'max': 4500,
+        'items': ['[ÖRNEK] Parça', '[ÖRNEK] İşçilik'],
+        'note': '[ÖRNEK] Deneme modu: gerçek tahmin sunucu kurulunca gelir.',
+      };
+    case '/api/fix-stats':
+      return {
+        'total': 0,
+        'fixes': [],
+        'options': ['Buji', 'Ateşleme bobini', 'Enjektör', 'Sensör değişimi', 'Kablo / soket onarımı', 'Akü', 'Sadece kod silindi', 'Diğer'],
+      };
     default:
       // Kullanım kayıtları ve geri bildirim: deneme modunda bir yere gönderilmez.
       return {'ok': true};

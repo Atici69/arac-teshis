@@ -92,10 +92,11 @@ document.querySelector('[role=tablist]').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-tab]');
   if (!btn) return;
   selectIn(btn.parentElement, btn);
-  for (const t of ['summary', 'services', 'feedback']) $('tab-' + t).classList.toggle('hidden', t !== btn.dataset.tab);
+  for (const t of ['summary', 'services', 'feedback', 'quotes']) $('tab-' + t).classList.toggle('hidden', t !== btn.dataset.tab);
   if (btn.dataset.tab === 'summary') loadSummary();
   if (btn.dataset.tab === 'services') loadServices();
   if (btn.dataset.tab === 'feedback') loadFeedback();
+  if (btn.dataset.tab === 'quotes') loadQuotes();
 });
 
 async function refreshBadges() {
@@ -103,6 +104,8 @@ async function refreshBadges() {
     const s = await api('summary?days=365');
     setBadge('badge-services', s.services.pending);
     setBadge('badge-feedback', s.feedback.open);
+    const q = await api('quotes');
+    setBadge('badge-quotes', q.open);
   } catch { /* önemsiz */ }
 }
 function setBadge(id, n) {
@@ -319,6 +322,37 @@ async function loadFeedback() {
             onclick: async () => { await api('feedback/' + f.id, { method: 'PATCH', body: { status: 'done' } }); loadFeedback(); refreshBadges(); },
           }, 'Tamamlandı'))
         : null)));
+}
+
+// ---------------------------------------------------------------- talepler
+
+const QUOTE_KINDS = { quote: 'Teklif isteği', price: 'Fiyat kontrolü', ask: 'Ustaya sor' };
+const QUOTE_STATUS = { new: 'Yeni', sent: 'Servise iletildi', done: 'Tamamlandı', cancelled: 'İptal' };
+
+async function loadQuotes() {
+  const { quotes } = await api('quotes');
+  const list = $('q-list');
+  if (!quotes.length) return list.replaceChildren(el('p', { class: 'empty' }, 'Talep yok.'));
+  const setStatus = async (q, status) => {
+    await api('quotes/' + q.id, { method: 'PATCH', body: { status } });
+    loadQuotes();
+    refreshBadges();
+  };
+  list.replaceChildren(...quotes.map((q) =>
+    el('div', { class: 'card' },
+      el('div', { class: 'head' },
+        el('div', {},
+          el('strong', {}, QUOTE_KINDS[q.kind] || q.kind), ' · ', q.subject, ' ',
+          el('span', { class: 'pill' + (q.status === 'new' ? ' no' : ' yes') }, QUOTE_STATUS[q.status] || q.status)),
+        el('span', { class: 'muted small' }, dateFmt.format(q.createdAt))),
+      el('p', {}, [q.name, q.phone, [q.city, q.district].filter(Boolean).join(' / '), q.vehicle].filter(Boolean).join(' · ')),
+      q.priceTry ? el('p', {}, 'Servisin söylediği fiyat: ₺' + q.priceTry.toLocaleString('tr-TR')) : null,
+      q.detail ? el('p', { class: 'muted small' }, q.detail) : null,
+      el('div', { class: 'actions' },
+        el('a', { class: 'btn small', href: 'tel:' + q.phone }, 'Ara'),
+        q.status !== 'sent' ? el('button', { class: 'btn small', type: 'button', onclick: () => setStatus(q, 'sent') }, 'Servise iletildi') : null,
+        q.status !== 'done' ? el('button', { class: 'btn small', type: 'button', onclick: () => setStatus(q, 'done') }, 'Tamamlandı') : null,
+        q.status !== 'cancelled' ? el('button', { class: 'btn small', type: 'button', onclick: () => setStatus(q, 'cancelled') }, 'İptal') : null))));
 }
 
 // ---------------------------------------------------------------- başlangıç

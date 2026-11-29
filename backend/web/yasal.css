@@ -46,3 +46,15 @@ mark.todo { background: #fff1c2; color: #6b4a00; padding: 0 4px; border-radius: 
 .updated { color: var(--muted); font-size: 13px; margin-top: 32px; }
 .foot { max-width: 1120px; margin: 0 auto; padding: 0 16px 32px; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: var(--muted); }
 .btn { display: inline-flex; align-items: center; height: 44px; padding: 0 20px; border-radius: 999px; border: 0; background: var(--navy); color: #fff; font: inherit; font-weight: 500; cursor: pointer; }
+
+/* araç raporu */
+.report { list-style: none; padding: 0 !important; margin: 8px 0 20px; }
+.report li { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.report .dot { width: 10px; height: 10px; border-radius: 5px; margin-top: 7px; flex-shrink: 0; }
+.report strong { display: block; font-weight: 600; font-size: 14px; }
+.report small { color: var(--muted); font-size: 12px; }
+.report p { margin: 6px 0 0; font-size: 13px; }
+.report .lv-urgent { background: #b42318; }
+.report .lv-watch { background: #8a5a00; }
+.report .lv-info { background: #1f4a8a; }
+.report .lv-ok { background: #1b6b40; }

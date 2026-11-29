@@ -25,7 +25,9 @@ class ServicesScreen extends StatefulWidget {
   final String category;
   final bool standalone; // ayrı sayfa olarak mı açıldı (geri butonu için)
   final String? reason; // örn. "P2002"
-  const ServicesScreen({super.key, this.category = 'genel', this.standalone = false, this.reason});
+  /// Listenin üstünde gösterilecek içerik (Servisler sekmesindeki kartlar).
+  final Widget? header;
+  const ServicesScreen({super.key, this.category = 'genel', this.standalone = false, this.reason, this.header});
 
   @override
   State<ServicesScreen> createState() => _ServicesScreenState();
@@ -100,7 +102,8 @@ class _ServicesScreenState extends State<ServicesScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         children: [
-          if (!widget.standalone)
+          if (widget.header != null) widget.header!,
+          if (!widget.standalone && widget.header == null)
             const Text('Yakın servisler', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
           if (widget.reason != null) ...[
             const SizedBox(height: 4),

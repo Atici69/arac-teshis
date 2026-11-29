@@ -2,18 +2,21 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'screens/garage_screen.dart';
 import 'screens/home_screen.dart';
-import 'screens/live_data_screen.dart';
 import 'screens/no_adapter_screen.dart';
-import 'screens/scan_screen.dart';
-import 'screens/services_screen.dart';
+import 'screens/profile_screen.dart';
+import 'screens/services_hub.dart';
+import 'screens/shop_screen.dart';
 import 'screens/splash_screen.dart';
+import 'services/garage.dart';
 import 'services/telemetry.dart';
 import 'theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   Telemetry.instance.track('app_open');
+  Garage.instance.load(); // araçlar, karne, bakım ve belgeler (telefonda)
   runApp(const AracTeshisApp());
 }
 
@@ -32,7 +35,8 @@ class AracTeshisApp extends StatelessWidget {
   }
 }
 
-/// Alt menülü ana iskelet: Ana sayfa, Tarama, Canlı veri, Servisler.
+/// Alt menülü ana iskelet: Ana sayfa, Aracım, Servisler, Mağaza, Profil.
+/// Kural: Ana sayfa şimdi ne yapılacağını, Aracım geçmişi, Servisler ustayı, Mağaza parçayı, Profil ayarları gösterir.
 class RootShell extends StatefulWidget {
   const RootShell({super.key});
 
@@ -81,9 +85,10 @@ class RootShellState extends State<RootShell> {
   Widget build(BuildContext context) {
     const pages = [
       HomeScreen(),
-      ScanScreen(),
-      LiveDataScreen(),
-      ServicesScreen(),
+      GarageScreen(),
+      ServicesHub(),
+      ShopScreen(),
+      ProfileScreen(),
     ];
     return Scaffold(
       body: SafeArea(
@@ -98,10 +103,11 @@ class RootShellState extends State<RootShell> {
         selectedIndex: _index,
         onDestinationSelected: goTo,
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Ana sayfa'),
-          NavigationDestination(icon: Icon(Icons.search), label: 'Tarama'),
-          NavigationDestination(icon: Icon(Icons.monitor_heart_outlined), label: 'Canlı veri'),
-          NavigationDestination(icon: Icon(Icons.place_outlined), label: 'Servisler'),
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Ana sayfa'),
+          NavigationDestination(icon: Icon(Icons.directions_car_outlined), selectedIcon: Icon(Icons.directions_car_rounded), label: 'Aracım'),
+          NavigationDestination(icon: Icon(Icons.place_outlined), selectedIcon: Icon(Icons.place_rounded), label: 'Servisler'),
+          NavigationDestination(icon: Icon(Icons.shopping_bag_outlined), selectedIcon: Icon(Icons.shopping_bag_rounded), label: 'Mağaza'),
+          NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'Profil'),
         ],
       ),
     );

@@ -30,6 +30,7 @@
         <button class="tab" role="tab" data-tab="summary" aria-selected="true">Özet</button>
         <button class="tab" role="tab" data-tab="services" aria-selected="false">Servisler<span id="badge-services" class="badge hidden"></span></button>
         <button class="tab" role="tab" data-tab="feedback" aria-selected="false">Geri bildirim<span id="badge-feedback" class="badge hidden"></span></button>
+        <button class="tab" role="tab" data-tab="quotes" aria-selected="false">Talepler<span id="badge-quotes" class="badge hidden"></span></button>
       </nav>
       <button id="logout" class="btn small" type="button">Çıkış</button>
     </div>
@@ -102,6 +103,13 @@
       <button class="tab" data-status="" aria-selected="false">Tümü</button>
     </div>
     <div id="fb-list" class="section"></div>
+  </section>
+
+  <!-- TALEPLER: teklif, fiyat kontrolü, ustaya sor -->
+  <section id="tab-quotes" role="tabpanel" class="hidden">
+    <p class="muted small">Uygulamadan gelen teklif istekleri, fiyat kontrolleri ve "ustaya sor" mesajları. Kişiyi arayıp
+      uygun servisle buluşturduktan sonra durumunu güncelleyin.</p>
+    <div id="q-list" class="section"></div>
   </section>
 </main>
 
