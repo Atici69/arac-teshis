@@ -196,7 +196,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Panel(
-        borderColor: recommended ? const Color(0xFF2F5A40) : null,
+        borderColor: recommended ? AppColors.accent : null,
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

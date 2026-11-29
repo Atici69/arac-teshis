@@ -75,10 +75,10 @@ class DiagnosisResultScreen extends StatelessWidget {
             const SizedBox(height: 6),
             Panel(
               color: AppColors.infoBg,
-              borderColor: const Color(0xFF1E3A4F),
+              borderColor: const Color(0xFFC9D7EE),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('Kesin arızayı öğrenmek ister misin?',
-                    style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF7DD3FC))),
+                    style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.info)),
                 const SizedBox(height: 6),
                 const Text(
                   'Lamba yalnızca "bir sorun var" der. Adaptör takarsan arıza kodunu okuyup nedenini gösteririz.',
@@ -88,6 +88,7 @@ class DiagnosisResultScreen extends StatelessWidget {
                 FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.info,
+                    foregroundColor: Colors.white,
                     minimumSize: const Size(0, 44),
                   ),
                   onPressed: () =>

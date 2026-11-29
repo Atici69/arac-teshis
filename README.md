@@ -1,4 +1,4 @@
-# Araç Teşhis — Uygulama + Backend
+# Göstergem — Uygulama + Backend
 
 Tek Flutter kod tabanı ile **Android, iOS ve web**; yanında bağımlılıksız bir **Node.js backend**.
 

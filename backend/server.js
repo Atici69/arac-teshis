@@ -1,4 +1,4 @@
-// Araç Teşhis backend'i — bağımlılıksız Node.js (v22.13+, yerleşik SQLite için).
+// Göstergem backend'i — bağımlılıksız Node.js (v22.13+, yerleşik SQLite için).
 // Görevleri:
 //   1) Gösterge paneli fotoğrafı / belirti / arıza kodu → yapay zekâ ile Türkçe açıklama
 //   2) Konuma göre yakın oto servisleri (Google Places + panelden onaylanan servisler)
@@ -570,5 +570,5 @@ export const server = http.createServer(async (req, res) => {
 });
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
-  server.listen(PORT, () => console.log(`Araç Teşhis backend :${PORT}${MOCK ? ' (MOCK)' : ''}`));
+  server.listen(PORT, () => console.log(`Göstergem backend :${PORT}${MOCK ? ' (MOCK)' : ''}`));
 }

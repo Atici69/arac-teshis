@@ -76,7 +76,7 @@ class _ConnectSheetState extends State<_ConnectSheet> {
                     child: Panel(
                       color: AppColors.dangerBg,
                       borderColor: AppColors.dangerBg,
-                      child: Text(obd.errorMessage!, style: const TextStyle(color: Color(0xFFFECACA))),
+                      child: Text(obd.errorMessage!, style: const TextStyle(color: AppColors.danger)),
                     ),
                   ),
                 if (busy)
