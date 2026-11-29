@@ -19,9 +19,17 @@ class FoundAdapter {
   /// Adı OBD adaptörüne benziyor mu (listede üste çıkarmak için)
   bool get looksLikeObd {
     final n = name.toLowerCase();
-    return const ['obd', 'elm', 'vlink', 'vgate', 'icar', 'veepeak', 'viecar', 'konnwei', 'ios-vlink']
-        .any(n.contains);
+    return knownAdapterNames.any(n.contains);
   }
+
+  /// Telefona çok yakın (aynı araç içinde) mı? Sinyal gücüne göre kaba tahmin.
+  bool get isNear => rssi >= -65;
+
+  /// Adaptörlerin Bluetooth adlarında sık geçen ifadeler (küçük harf).
+  static const knownAdapterNames = [
+    'obd', 'elm', 'vlink', 'v-link', 'vgate', 'icar', 'veepeak', 'viecar', 'konnwei',
+    'carista', 'kiwi', 'autophix', 'thinkcar', 'scan tool',
+  ];
 }
 
 /// Bluetooth hatalarını kullanıcının anlayacağı Türkçe bir açıklamaya çevirir.
