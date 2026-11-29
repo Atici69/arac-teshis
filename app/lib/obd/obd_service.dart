@@ -24,6 +24,30 @@ class FoundAdapter {
   }
 }
 
+/// Bluetooth hatalarını kullanıcının anlayacağı Türkçe bir açıklamaya çevirir.
+/// Ham hata metni (örn. "FlutterBluePlusException | connect | android-code: 133")
+/// kullanıcıya gösterilmez.
+String friendlyBleError(Object e, {bool scanning = false}) {
+  final t = e.toString().toLowerCase();
+  if (t.contains('bluetooth') && (t.contains('off') || t.contains('kapalı') || t.contains('not on') || t.contains('adapter is off'))) {
+    return 'Telefonun Bluetooth\'u kapalı. Bluetooth\'u açıp tekrar dene.';
+  }
+  if (t.contains('permission') || t.contains('izin')) {
+    return 'Bluetooth ve konum izni gerekiyor. Telefon ayarlarından Göstergem\'e izin verip tekrar dene.';
+  }
+  if (scanning) {
+    return 'Cihaz araması başlatılamadı. Bluetooth\'un açık olduğundan emin olup tekrar dene.';
+  }
+  if (t.contains('timeout') || t.contains('timed out')) {
+    return 'Adaptör cevap vermedi. Adaptörün takılı, kontağın açık olduğundan emin olup tekrar dene.';
+  }
+  // Android 133 (GATT_ERROR) ve benzerleri: çoğunlukla seçilen cihaz OBD adaptörü değildir
+  // ya da adaptör başka bir uygulamaya/telefona bağlıdır.
+  return 'Bu cihaza bağlanılamadı. Seçtiğin cihaz OBD adaptörü olmayabilir (yazıcı, kulaklık vb.) '
+      'ya da adaptör başka bir telefona bağlı olabilir. Adaptörün takılı ve kontağın açık olduğundan '
+      'emin olup tekrar dene.';
+}
+
 /// ELM327 uyumlu BLE adaptörle haberleşen servis (Android + iOS).
 /// Web'de tarayıcılar araç adaptörlerine güvenilir şekilde bağlanamadığından
 /// [isSupportedPlatform] false döner ve arayüz adaptörsüz teşhise yönlendirir.
@@ -110,7 +134,7 @@ class ObdService extends ChangeNotifier {
       await FlutterBluePlus.startScan(timeout: const Duration(seconds: 10));
       await FlutterBluePlus.isScanning.where((s) => !s).first;
     } catch (e) {
-      _set(ObdState.error, error: 'Tarama başlatılamadı: $e');
+      _set(ObdState.error, error: friendlyBleError(e, scanning: true));
       return;
     }
     if (state == ObdState.scanning) _set(ObdState.disconnected);
@@ -140,7 +164,9 @@ class ObdService extends ChangeNotifier {
 
       if (!await _findSerialCharacteristics(d)) {
         await disconnect();
-        _set(ObdState.error, error: 'Bu cihaz bir OBD adaptörüne benzemiyor.');
+        _set(ObdState.error,
+            error: '"${adapter.name}" bir OBD adaptörü değil. Listeden adaptörünü seç '
+                '(adında genelde OBD, ELM, Vgate, vLink gibi bir ifade geçer).');
         return false;
       }
 
@@ -151,7 +177,7 @@ class ObdService extends ChangeNotifier {
       return true;
     } catch (e) {
       await disconnect();
-      _set(ObdState.error, error: 'Bağlanılamadı: $e');
+      _set(ObdState.error, error: friendlyBleError(e));
       return false;
     }
   }

@@ -4,6 +4,8 @@ import '../obd/obd_service.dart';
 import '../services/telemetry.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'no_adapter_screen.dart';
+import 'shop_screen.dart';
 
 /// Yakındaki adaptörleri listeleyip bağlanmayı sağlayan alt sayfa.
 /// Bağlantı kurulursa true döner.
@@ -27,6 +29,9 @@ class _ConnectSheet extends StatefulWidget {
 
 class _ConnectSheetState extends State<_ConnectSheet> {
   final obd = ObdService.instance;
+
+  /// Adı OBD adaptörüne benzemeyen cihazlar (yazıcı, kulaklık…) varsayılan olarak gizlidir.
+  bool _showOthers = false;
 
   @override
   void initState() {
@@ -89,38 +94,54 @@ class _ConnectSheetState extends State<_ConnectSheet> {
                     ]),
                   )
                 else ...[
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 320),
-                    child: obd.found.isEmpty
-                        ? Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 24),
-                            child: Text(
-                              obd.state == ObdState.scanning ? 'Adaptör aranıyor…' : 'Adaptör bulunamadı.',
-                              style: const TextStyle(color: AppColors.muted),
+                  Builder(builder: (context) {
+                    final obdList = obd.found.where((f) => f.looksLikeObd).toList();
+                    final others = obd.found.where((f) => !f.looksLikeObd).toList();
+                    final shown = [...obdList, if (_showOthers) ...others];
+                    final scanning = obd.state == ObdState.scanning;
+                    return ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 360),
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: [
+                          if (obdList.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              child: scanning
+                                  ? const Row(children: [
+                                      SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                                      SizedBox(width: 12),
+                                      Text('OBD adaptörü aranıyor…', style: TextStyle(color: AppColors.muted)),
+                                    ])
+                                  : const _NoAdapterHelp(),
                             ),
-                          )
-                        : ListView.separated(
-                            shrinkWrap: true,
-                            itemCount: obd.found.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 8),
-                            itemBuilder: (_, i) {
-                              final a = obd.found[i];
-                              return Panel(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                onTap: () => _connect(a),
-                                child: Row(children: [
-                                  Icon(Icons.bluetooth,
-                                      color: a.looksLikeObd ? AppColors.ok : AppColors.muted),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w500)),
-                                  ),
-                                  if (a.looksLikeObd) const SeverityBadgeLike('OBD'),
-                                ]),
-                              );
-                            },
-                          ),
-                  ),
+                          for (final a in shown) ...[
+                            Panel(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                              onTap: () => _connect(a),
+                              child: Row(children: [
+                                Icon(Icons.bluetooth, color: a.looksLikeObd ? AppColors.ok : AppColors.muted),
+                                const SizedBox(width: 12),
+                                Expanded(child: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w500))),
+                                if (a.looksLikeObd) const SeverityBadgeLike('OBD'),
+                              ]),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                          if (others.isNotEmpty)
+                            TextButton(
+                              onPressed: () => setState(() => _showOthers = !_showOthers),
+                              child: Text(
+                                _showOthers
+                                    ? 'Diğer cihazları gizle'
+                                    : 'Diğer Bluetooth cihazları (${others.length}) · adaptörün adı farklıysa',
+                                style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                  }),
                   const SizedBox(height: 12),
                   OutlinedButton(
                     onPressed: obd.state == ObdState.scanning ? null : obd.startDiscovery,
@@ -147,4 +168,45 @@ class SeverityBadgeLike extends StatelessWidget {
         child: Text(text,
             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.ok)),
       );
+}
+
+/// OBD adaptörü bulunamadığında gösterilen yardım ve alternatifler.
+class _NoAdapterHelp extends StatelessWidget {
+  const _NoAdapterHelp();
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('OBD adaptörü bulunamadı', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+        const SizedBox(height: 6),
+        const Text(
+          '• Adaptör aracın OBD soketine takılı mı?\n'
+          '• Kontak açık mı? (Motoru çalıştırmak gerekmez)\n'
+          '• Adaptör başka bir telefona ya da uygulamaya bağlı olmasın.',
+          style: TextStyle(fontSize: 13, height: 1.6, color: AppColors.muted),
+        ),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () {
+                final nav = Navigator.of(context); // alt sayfa kapanmadan önce al
+                nav.pop(false);
+                nav.push(MaterialPageRoute(builder: (_) => const NoAdapterScreen()));
+              },
+              child: const Text('Adaptörsüz teşhis'),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () {
+                final nav = Navigator.of(context); // alt sayfa kapanmadan önce al
+                nav.pop(false);
+                nav.push(MaterialPageRoute(builder: (_) => const ShopScreen()));
+              },
+              child: const Text('Adaptör al'),
+            ),
+          ),
+        ]),
+      ]);
 }
