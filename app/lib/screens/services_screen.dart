@@ -101,7 +101,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         children: [
           if (!widget.standalone)
-            const Text('Yakın servisler', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+            const Text('Yakın servisler', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
           if (widget.reason != null) ...[
             const SizedBox(height: 4),
             Text('${widget.reason} için uygun servisler önce',
@@ -196,13 +196,13 @@ class _ServicesScreenState extends State<ServicesScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Panel(
-        borderColor: recommended ? const Color(0xFF2F5A40) : null,
+        borderColor: recommended ? AppColors.ok : null,
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(p.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                Text(p.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 3),
                 Text(status, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
                 if (p.address.isNotEmpty) ...[
@@ -214,9 +214,9 @@ class _ServicesScreenState extends State<ServicesScreen> {
             if (p.featured || recommended)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(color: AppColors.accentBg, borderRadius: BorderRadius.circular(999)),
+                decoration: BoxDecoration(color: AppColors.okBg, borderRadius: BorderRadius.circular(999)),
                 child: Text(p.featured ? 'ÖNERİLEN' : 'EN YAKIN',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.accent)),
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.ok)),
               ),
           ]),
           const SizedBox(height: 12),

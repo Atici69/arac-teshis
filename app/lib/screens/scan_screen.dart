@@ -102,7 +102,7 @@ class _ScanScreenState extends State<ScanScreen> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
           children: [
-            const Text('Tarama sonucu', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+            const Text('Tarama sonucu', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
             const SizedBox(height: 16),
             Row(children: [
               _CountBox(count(Severity.urgent), 'Acil', Severity.urgent),
@@ -114,10 +114,10 @@ class _ScanScreenState extends State<ScanScreen> {
             const SizedBox(height: 20),
             if (all.isEmpty)
               const Panel(
-                color: AppColors.accentBg,
-                borderColor: AppColors.accentBg,
+                color: AppColors.okBg,
+                borderColor: AppColors.okBg,
                 child: Text('Motor beyninde kayıtlı arıza yok.',
-                    style: TextStyle(color: AppColors.accent, fontWeight: FontWeight.w600)),
+                    style: TextStyle(color: AppColors.ok, fontWeight: FontWeight.w500)),
               ),
             if (stored.isNotEmpty) ...[
               const SectionLabel('Bulunan arızalar'),
@@ -171,7 +171,7 @@ class _CountBox extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(color: severityBg(s), borderRadius: BorderRadius.circular(12)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('$count', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: severityColor(s))),
+            Text('$count', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: severityColor(s))),
             Text(label, style: TextStyle(fontSize: 12, color: severityColor(s))),
           ]),
         ),
@@ -199,12 +199,12 @@ class _FaultTile extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  Text(info.code, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(info.code, style: const TextStyle(fontWeight: FontWeight.w600)),
                   const Spacer(),
                   SeverityBadge(info.severity),
                 ]),
                 const SizedBox(height: 6),
-                Text(info.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                Text(info.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
                 const SizedBox(height: 4),
                 Text(info.system, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
               ]),
@@ -226,9 +226,9 @@ class _CenteredMessage extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(28),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 48, color: AppColors.accent),
+            Icon(icon, size: 48, color: AppColors.ok),
             const SizedBox(height: 16),
-            Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             Text(text, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, height: 1.45)),
             const SizedBox(height: 20),

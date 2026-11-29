@@ -10,7 +10,9 @@ import 'fault_detail_screen.dart';
 
 /// Adaptör olmadan teşhis: gösterge paneli fotoğrafı, arıza kodu yazma veya belirti anlatma.
 class NoAdapterScreen extends StatefulWidget {
-  const NoAdapterScreen({super.key});
+  /// 0: Fotoğraf (kamera), 1: Kod yaz, 2: Belirti anlat.
+  final int initialTab;
+  const NoAdapterScreen({super.key, this.initialTab = 0});
 
   @override
   State<NoAdapterScreen> createState() => _NoAdapterScreenState();
@@ -21,13 +23,11 @@ class _NoAdapterScreenState extends State<NoAdapterScreen> {
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 3,
+      initialIndex: widget.initialTab.clamp(0, 2),
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Adaptörsüz teşhis'),
           bottom: const TabBar(
-            indicatorColor: AppColors.accent,
-            labelColor: AppColors.accent,
-            unselectedLabelColor: AppColors.muted,
             tabs: [Tab(text: 'Fotoğraf'), Tab(text: 'Kod yaz'), Tab(text: 'Belirti anlat')],
           ),
         ),
@@ -79,20 +79,30 @@ class _PhotoTabState extends State<_PhotoTab> {
       children: [
         Container(
           height: 300,
-          decoration: BoxDecoration(color: const Color(0xFF05070A), borderRadius: BorderRadius.circular(20)),
-          child: Center(
-            child: _loading
-                ? const Column(mainAxisSize: MainAxisSize.min, children: [
-                    CircularProgressIndicator(),
-                    SizedBox(height: 14),
-                    Text('Lambalar tanınıyor…'),
-                  ])
-                : const Column(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.dashboard_outlined, size: 56, color: AppColors.info),
-                    SizedBox(height: 12),
-                    Text('Gösterge panelinin fotoğrafını çek', style: TextStyle(fontWeight: FontWeight.w600)),
-                  ]),
+          decoration: BoxDecoration(
+            color: AppColors.navy,
+            borderRadius: BorderRadius.circular(28),
+            boxShadow: softShadow(AppColors.navy, 0.45),
           ),
+          child: Stack(children: [
+            // Vizör köşeleri
+            for (final a in const [Alignment.topLeft, Alignment.topRight, Alignment.bottomLeft, Alignment.bottomRight])
+              Align(alignment: a, child: Padding(padding: const EdgeInsets.all(20), child: _Corner(a))),
+            Center(
+              child: _loading
+                  ? const Column(mainAxisSize: MainAxisSize.min, children: [
+                      CircularProgressIndicator(color: AppColors.amber, strokeWidth: 2),
+                      SizedBox(height: 14),
+                      Text('Lambalar tanınıyor…', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w300)),
+                    ])
+                  : const Column(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.dashboard_outlined, size: 52, color: AppColors.amber),
+                      SizedBox(height: 14),
+                      Text('Yanan lambayı çerçeveye al',
+                          style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w400)),
+                    ]),
+            ),
+          ]),
         ),
         const SizedBox(height: 14),
         const Text(
@@ -153,13 +163,13 @@ class _CodeTabState extends State<_CodeTab> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Text('Arıza kodu', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+        const Text('Arıza kodu', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
         const SizedBox(height: 8),
         TextField(
           controller: _ctrl,
           textCapitalization: TextCapitalization.characters,
           maxLength: 5,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: 1.2),
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500, letterSpacing: 1.2),
           decoration: const InputDecoration(hintText: 'Örn. P0300', counterText: ''),
           onSubmitted: (_) => _go(),
         ),
@@ -234,7 +244,7 @@ class _SymptomTabState extends State<_SymptomTab> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Text('Aracında ne oluyor?', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+        const Text('Aracında ne oluyor?', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
         const SizedBox(height: 8),
         TextField(
           controller: _ctrl,
@@ -274,4 +284,46 @@ class _SymptomTabState extends State<_SymptomTab> {
       ],
     );
   }
+}
+
+/// Kamera vizörünün turuncu, yuvarlatılmış köşe çizgisi.
+class _Corner extends StatelessWidget {
+  final Alignment a;
+  const _Corner(this.a);
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 34,
+        height: 34,
+        child: CustomPaint(painter: _CornerPainter(a)),
+      );
+}
+
+class _CornerPainter extends CustomPainter {
+  final Alignment a;
+  _CornerPainter(this.a);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.amber
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    // Sol üst köşe çizilir, diğerleri aynalanır.
+    canvas.save();
+    canvas.translate(a.x > 0 ? size.width : 0, a.y > 0 ? size.height : 0);
+    canvas.scale(a.x > 0 ? -1 : 1, a.y > 0 ? -1 : 1);
+    const r = 16.0;
+    final path = Path()
+      ..moveTo(1, size.height)
+      ..lineTo(1, r)
+      ..arcToPoint(const Offset(r, 1), radius: const Radius.circular(r - 1))
+      ..lineTo(size.width, 1);
+    canvas.drawPath(path, paint);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _CornerPainter old) => old.a != a;
 }

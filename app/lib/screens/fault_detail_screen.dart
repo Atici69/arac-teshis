@@ -53,7 +53,7 @@ class _FaultDetailScreenState extends State<FaultDetailScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
-            Text(info.title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, height: 1.2)),
+            Text(info.title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600, height: 1.2)),
             const SizedBox(height: 14),
             if (_loading)
               const Panel(
@@ -67,10 +67,10 @@ class _FaultDetailScreenState extends State<FaultDetailScreen> {
               Panel(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Row(children: [
-                    Icon(Icons.auto_awesome, size: 16, color: AppColors.accent),
+                    Icon(Icons.auto_awesome, size: 16, color: AppColors.ok),
                     SizedBox(width: 8),
                     Text('Sade anlatım',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.accent)),
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.ok)),
                   ]),
                   const SizedBox(height: 8),
                   Text(info.explanation, style: const TextStyle(fontSize: 14, height: 1.5)),
@@ -90,7 +90,7 @@ class _FaultDetailScreenState extends State<FaultDetailScreen> {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('Sürmeye devam edebilir miyim?',
-                        style: TextStyle(fontWeight: FontWeight.w700, color: severityColor(info.severity))),
+                        style: TextStyle(fontWeight: FontWeight.w600, color: severityColor(info.severity))),
                     const SizedBox(height: 4),
                     Text(info.driveAdvice, style: const TextStyle(fontSize: 13, height: 1.45)),
                   ]),

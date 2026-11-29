@@ -75,11 +75,11 @@ class _ShopScreenState extends State<ShopScreen> {
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: AppColors.border),
               ),
-              child: const Center(child: Icon(Icons.settings_input_component, size: 72, color: AppColors.accent)),
+              child: const Center(child: Icon(Icons.settings_input_component, size: 72, color: AppColors.ok)),
             ),
             const SizedBox(height: 16),
             // TODO: Ürün adı ve fiyat — mağaza hazır olunca backend'den çekilecek.
-            const Text('OBD-II Bluetooth LE Adaptör', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+            const Text('OBD-II Bluetooth LE Adaptör', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
             const SizedBox(height: 14),
             for (final t in const [
               'iPhone ve Android ile çalışır (Bluetooth LE)',
@@ -89,7 +89,7 @@ class _ShopScreenState extends State<ShopScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Row(children: [
-                  const Icon(Icons.check, size: 18, color: AppColors.accent),
+                  const Icon(Icons.check, size: 18, color: AppColors.ok),
                   const SizedBox(width: 10),
                   Expanded(child: Text(t)),
                 ]),
@@ -97,7 +97,7 @@ class _ShopScreenState extends State<ShopScreen> {
             const SizedBox(height: 12),
             Panel(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Aracın uyumlu mu?', style: TextStyle(fontWeight: FontWeight.w600)),
+                const Text('Aracın uyumlu mu?', style: TextStyle(fontWeight: FontWeight.w500)),
                 const SizedBox(height: 10),
                 SegmentedButton<_Fuel>(
                   segments: const [
@@ -129,7 +129,7 @@ class _ShopScreenState extends State<ShopScreen> {
                   const SizedBox(height: 10),
                   Text(_result!,
                       style: TextStyle(
-                          color: _ok == true ? AppColors.accent : _ok == false ? AppColors.warn : AppColors.muted)),
+                          color: _ok == true ? AppColors.ok : _ok == false ? AppColors.warn : AppColors.muted)),
                 ],
               ]),
             ),

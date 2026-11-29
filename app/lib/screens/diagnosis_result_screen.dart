@@ -55,7 +55,7 @@ class DiagnosisResultScreen extends StatelessWidget {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                          Text(f.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                          Text(f.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                           SeverityBadge(f.severity,
                               text: fromPhoto ? '${f.color.toUpperCase()} · ${f.severity.label}' : null),
                         ]),
@@ -75,10 +75,10 @@ class DiagnosisResultScreen extends StatelessWidget {
             const SizedBox(height: 6),
             Panel(
               color: AppColors.infoBg,
-              borderColor: const Color(0xFF1E3A4F),
+              borderColor: AppColors.border,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('Kesin arızayı öğrenmek ister misin?',
-                    style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF7DD3FC))),
+                    style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.info)),
                 const SizedBox(height: 6),
                 const Text(
                   'Lamba yalnızca "bir sorun var" der. Adaptör takarsan arıza kodunu okuyup nedenini gösteririz.',

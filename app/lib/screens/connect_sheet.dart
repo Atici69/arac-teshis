@@ -62,7 +62,7 @@ class _ConnectSheetState extends State<_ConnectSheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Adaptöre bağlan', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                const Text('Adaptöre bağlan', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
                 const Text(
                   'Adaptörü direksiyon altındaki OBD soketine takın ve kontağı açın. '
@@ -76,7 +76,7 @@ class _ConnectSheetState extends State<_ConnectSheet> {
                     child: Panel(
                       color: AppColors.dangerBg,
                       borderColor: AppColors.dangerBg,
-                      child: Text(obd.errorMessage!, style: const TextStyle(color: Color(0xFFFECACA))),
+                      child: Text(obd.errorMessage!, style: const TextStyle(color: AppColors.danger)),
                     ),
                   ),
                 if (busy)
@@ -110,10 +110,10 @@ class _ConnectSheetState extends State<_ConnectSheet> {
                                 onTap: () => _connect(a),
                                 child: Row(children: [
                                   Icon(Icons.bluetooth,
-                                      color: a.looksLikeObd ? AppColors.accent : AppColors.muted),
+                                      color: a.looksLikeObd ? AppColors.ok : AppColors.muted),
                                   const SizedBox(width: 12),
                                   Expanded(
-                                    child: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                                    child: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w500)),
                                   ),
                                   if (a.looksLikeObd) const SeverityBadgeLike('OBD'),
                                 ]),
@@ -143,8 +143,8 @@ class SeverityBadgeLike extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(color: AppColors.accentBg, borderRadius: BorderRadius.circular(999)),
+        decoration: BoxDecoration(color: AppColors.okBg, borderRadius: BorderRadius.circular(999)),
         child: Text(text,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.accent)),
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.ok)),
       );
 }

@@ -73,20 +73,20 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
       children: [
         Row(children: [
-          const Text('Canlı veri', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+          const Text('Canlı veri', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
           const Spacer(),
           if (_running)
             const Row(children: [
               CircleAvatar(radius: 4, backgroundColor: AppColors.danger),
               SizedBox(width: 6),
-              Text('CANLI', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.danger)),
+              Text('CANLI', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.danger)),
             ]),
         ]),
         const SizedBox(height: 16),
         Panel(
           padding: const EdgeInsets.symmetric(vertical: 24),
           child: Column(children: [
-            Text(_f(_data.rpm), style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w700)),
+            Text(_f(_data.rpm), style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w600)),
             const Text('devir / dk', style: TextStyle(color: AppColors.muted)),
             const SizedBox(height: 12),
             Padding(
@@ -97,7 +97,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
                   value: ((_data.rpm ?? 0) / 6000).clamp(0, 1),
                   minHeight: 12,
                   backgroundColor: AppColors.border,
-                  color: (_data.rpm ?? 0) > 4500 ? AppColors.warn : AppColors.accent,
+                  color: (_data.rpm ?? 0) > 4500 ? AppColors.warn : AppColors.ok,
                 ),
               ),
             ),
@@ -117,7 +117,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
               label: 'Motor sıcaklığı',
               value: _f(coolant, unit: ' °C'),
               progress: (coolant ?? 0) / 130,
-              valueColor: coolant != null && coolant > 105 ? AppColors.danger : AppColors.accent,
+              valueColor: coolant != null && coolant > 105 ? AppColors.danger : AppColors.ok,
             ),
             StatTile(label: 'Motor yükü', value: _f(_data.engineLoadPct, unit: ' %'), progress: (_data.engineLoadPct ?? 0) / 100),
             StatTile(label: 'Gaz pedalı', value: _f(_data.throttlePct, unit: ' %'), progress: (_data.throttlePct ?? 0) / 100),
@@ -125,7 +125,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
               label: 'Akü',
               value: _f(battery, digits: 1, unit: ' V'),
               progress: ((battery ?? 0) - 10) / 5,
-              valueColor: battery != null && battery < 12.0 ? AppColors.danger : AppColors.accent,
+              valueColor: battery != null && battery < 12.0 ? AppColors.danger : AppColors.ok,
             ),
           ],
         ),

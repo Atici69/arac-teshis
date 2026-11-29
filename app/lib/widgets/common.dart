@@ -27,7 +27,7 @@ class SeverityBadge extends StatelessWidget {
       decoration: BoxDecoration(color: severityBg(severity), borderRadius: BorderRadius.circular(999)),
       child: Text(
         text ?? severity.label,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: severityColor(severity)),
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: severityColor(severity)),
       ),
     );
   }
@@ -42,7 +42,7 @@ class SectionLabel extends StatelessWidget {
         padding: const EdgeInsets.only(top: 4, bottom: 8),
         child: Text(
           text.toUpperCase(),
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.muted, letterSpacing: 0.5),
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.muted, letterSpacing: 0.5),
         ),
       );
 }
@@ -69,15 +69,17 @@ class Panel extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: color ?? AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor ?? AppColors.border),
+        borderRadius: BorderRadius.circular(22),
+        border: borderColor == null ? null : Border.all(color: borderColor!),
+        // Renkli (uyarı vb.) kutularda gölge yok; beyaz kartlarda yumuşak gölge.
+        boxShadow: color == null ? softShadow() : null,
       ),
       child: child,
     );
     if (onTap == null) return box;
     return Material(
       color: Colors.transparent,
-      child: InkWell(borderRadius: BorderRadius.circular(16), onTap: onTap, child: box),
+      child: InkWell(borderRadius: BorderRadius.circular(22), onTap: onTap, child: box),
     );
   }
 }
@@ -99,7 +101,7 @@ class StatTile extends StatelessWidget {
           Text(label, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
           const SizedBox(height: 4),
           Text(value,
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: valueColor ?? AppColors.text)),
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: valueColor ?? AppColors.text)),
           if (progress != null) ...[
             const SizedBox(height: 8),
             ClipRRect(

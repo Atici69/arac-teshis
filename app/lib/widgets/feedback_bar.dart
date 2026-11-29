@@ -69,22 +69,22 @@ class _FeedbackBarState extends State<FeedbackBar> {
   Widget build(BuildContext context) {
     if (_sent) {
       return const Panel(
-        color: AppColors.accentBg,
-        borderColor: AppColors.accentBg,
+        color: AppColors.okBg,
+        borderColor: AppColors.okBg,
         child: Text('Teşekkürler! Geri bildiriminiz teşhisleri iyileştirmemize yardımcı oluyor.',
-            style: TextStyle(color: AppColors.accent)),
+            style: TextStyle(color: AppColors.ok)),
       );
     }
     return Panel(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(children: [
         const Expanded(
-          child: Text('Bu açıklama işine yaradı mı?', style: TextStyle(fontWeight: FontWeight.w600)),
+          child: Text('Bu açıklama işine yaradı mı?', style: TextStyle(fontWeight: FontWeight.w500)),
         ),
         IconButton(
           tooltip: 'Evet',
           onPressed: _sending ? null : () => _send(true),
-          icon: const Icon(Icons.thumb_up_alt_outlined, color: AppColors.accent),
+          icon: const Icon(Icons.thumb_up_alt_outlined, color: AppColors.ok),
         ),
         IconButton(
           tooltip: 'Hayır',

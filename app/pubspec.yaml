@@ -22,6 +22,8 @@ dependencies:
   http: ^1.2.2
   # Anonim cihaz kimliğini saklamak için (yönetim paneli istatistikleri)
   shared_preferences: ^2.3.2
+  # Manrope yazı tipi (ince, zarif başlıklar ve metinler)
+  google_fonts: ^6.2.1
 
 dev_dependencies:
   flutter_test:

@@ -4,6 +4,7 @@ import 'screens/home_screen.dart';
 import 'screens/live_data_screen.dart';
 import 'screens/scan_screen.dart';
 import 'screens/services_screen.dart';
+import 'screens/splash_screen.dart';
 import 'services/telemetry.dart';
 import 'theme.dart';
 
@@ -19,10 +20,11 @@ class AracTeshisApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Araç Teşhis',
+      title: 'Göstergem',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
-      home: const RootShell(),
+      // Açılışta logo animasyonu, ardından ana iskelet.
+      home: const SplashScreen(),
     );
   }
 }
