@@ -12,7 +12,11 @@ import 'fault_detail_screen.dart';
 class NoAdapterScreen extends StatefulWidget {
   /// 0: Fotoğraf (kamera), 1: Kod yaz, 2: Belirti anlat.
   final int initialTab;
-  const NoAdapterScreen({super.key, this.initialTab = 0});
+
+  /// Android kamera açıkken uygulamayı kapattıysa, geri dönüşte kurtarılan fotoğraf.
+  /// Verilirse fotoğraf sekmesi açılır ve fotoğraf hemen incelenir.
+  final XFile? recoveredPhoto;
+  const NoAdapterScreen({super.key, this.initialTab = 0, this.recoveredPhoto});
 
   @override
   State<NoAdapterScreen> createState() => _NoAdapterScreenState();
@@ -31,8 +35,8 @@ class _NoAdapterScreenState extends State<NoAdapterScreen> {
             tabs: [Tab(text: 'Fotoğraf'), Tab(text: 'Kod yaz'), Tab(text: 'Belirti anlat')],
           ),
         ),
-        body: const SafeArea(
-          child: TabBarView(children: [_PhotoTab(), _CodeTab(), _SymptomTab()]),
+        body: SafeArea(
+          child: TabBarView(children: [_PhotoTab(recovered: widget.recoveredPhoto), const _CodeTab(), const _SymptomTab()]),
         ),
       ),
     );
@@ -42,7 +46,8 @@ class _NoAdapterScreenState extends State<NoAdapterScreen> {
 // ----------------------------------------------------------------------- Fotoğraf
 
 class _PhotoTab extends StatefulWidget {
-  const _PhotoTab();
+  final XFile? recovered;
+  const _PhotoTab({this.recovered});
 
   @override
   State<_PhotoTab> createState() => _PhotoTabState();
@@ -52,9 +57,27 @@ class _PhotoTabState extends State<_PhotoTab> {
   final _picker = ImagePicker();
   bool _loading = false;
 
+  @override
+  void initState() {
+    super.initState();
+    final r = widget.recovered;
+    if (r != null) WidgetsBinding.instance.addPostFrameCallback((_) => _analyze(r));
+  }
+
   Future<void> _pick(ImageSource source) async {
-    final file = await _picker.pickImage(source: source, maxWidth: 1600, imageQuality: 80);
+    final XFile? file;
+    try {
+      file = await _picker.pickImage(source: source, maxWidth: 1600, imageQuality: 80);
+    } catch (e) {
+      if (mounted) showSnack(context, 'Kamera açılamadı. Kamera iznini kontrol edip tekrar dene.');
+      return;
+    }
     if (file == null) return;
+    await _analyze(file);
+  }
+
+  Future<void> _analyze(XFile file) async {
+    if (!mounted) return;
     setState(() => _loading = true);
     try {
       final bytes = await file.readAsBytes();

@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'screens/home_screen.dart';
 import 'screens/live_data_screen.dart';
+import 'screens/no_adapter_screen.dart';
 import 'screens/scan_screen.dart';
 import 'screens/services_screen.dart';
 import 'screens/splash_screen.dart';
@@ -44,6 +47,30 @@ class RootShellState extends State<RootShell> {
   int _index = 0;
   // Sekmeler ilk açıldıklarında oluşturulur (örn. konum izni uygulama açılır açılmaz istenmesin).
   final Set<int> _visited = {0};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _recoverCameraPhoto());
+  }
+
+  /// Android, kamera açıkken hafıza için uygulamayı kapatabiliyor. Fotoğraf çekilip
+  /// dönüldüğünde uygulama baştan açılır; çekilen fotoğrafı burada kurtarıp
+  /// teşhise kaldığı yerden devam ederiz.
+  Future<void> _recoverCameraPhoto() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      final lost = await ImagePicker().retrieveLostData();
+      if (lost.isEmpty || !mounted) return;
+      final file = lost.file ?? (lost.files?.isNotEmpty == true ? lost.files!.first : null);
+      if (file == null) return;
+      Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => NoAdapterScreen(initialTab: 0, recoveredPhoto: file),
+      ));
+    } catch (_) {
+      // Kurtarma başarısızsa kullanıcı fotoğrafı yeniden çekebilir.
+    }
+  }
 
   void goTo(int index) => setState(() {
         _index = index;
