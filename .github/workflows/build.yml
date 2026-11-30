@@ -94,6 +94,29 @@ jobs:
         with:
           name: Gostergem-web
           path: app/build/web
+      # GitHub Pages için web sürümü (adres: https://atici69.github.io/arac-teshis/)
+      - name: Web (GitHub Pages) derle
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: flutter build web --release $DEFINES --base-href /arac-teshis/ -o build/web-pages
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        with:
+          path: app/build/web-pages
+
+  pages:
+    name: Web sitesi (GitHub Pages)
+    needs: android-web
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
 
   ios:
     name: iOS (imzasız)
