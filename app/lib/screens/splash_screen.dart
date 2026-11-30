@@ -7,7 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../main.dart';
 import '../services/consent.dart';
 import '../theme.dart';
+import 'auth_screen.dart';
 import 'terms_screen.dart';
+import '../services/auth.dart';
 
 /// Açılış ekranı: gösterge halkası çizilir, ibre dönerek yerine oturur,
 /// ardından "Göstergem" yazısı ve slogan yumuşakça belirir.
@@ -85,10 +87,16 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     } catch (_) {}
     // Kullanım koşulları kabul edilmediyse (veya değiştiyse) önce onay ekranı.
     final accepted = await Consent.instance.termsAccepted();
+    await Auth.instance.ensureLoaded();
+    final askLogin = !Auth.instance.loggedIn && !await Auth.instance.prompted();
     if (!mounted) return;
     Navigator.of(context).pushReplacement(PageRouteBuilder(
       transitionDuration: const Duration(milliseconds: 600),
-      pageBuilder: (_, __, ___) => accepted ? const RootShell() : const TermsScreen(),
+      pageBuilder: (_, __, ___) => !accepted
+          ? const TermsScreen()
+          : askLogin
+              ? const AuthScreen(onboarding: true)
+              : const RootShell(),
       transitionsBuilder: (_, a, __, child) => FadeTransition(
         opacity: CurvedAnimation(parent: a, curve: Curves.easeOut),
         child: child,

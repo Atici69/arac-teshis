@@ -60,6 +60,31 @@ def patch_android():
     print("Android: izinler eklendi")
 
 
+AUTH_ACTIVITY = """
+        <!-- Google ile giriş: tarayıcıdan gostergem://auth adresiyle uygulamaya dönüş -->
+        <activity android:name="com.linusu.flutter_web_auth_2.CallbackActivity" android:exported="true">
+            <intent-filter android:label="flutter_web_auth_2">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="gostergem" />
+            </intent-filter>
+        </activity>
+"""
+
+
+def patch_android_auth():
+    f = ROOT / "android/app/src/main/AndroidManifest.xml"
+    if not f.exists():
+        return
+    s = f.read_text(encoding="utf-8")
+    if "flutter_web_auth_2.CallbackActivity" in s:
+        return
+    s = s.replace("</application>", AUTH_ACTIVITY.lstrip("\n") + "    </application>", 1)
+    f.write_text(s, encoding="utf-8")
+    print("Android: giriş dönüş adresi eklendi")
+
+
 def patch_android_lint():
     # Bazı eklentilerin (image_picker_android) yayın derlemesindeki lint denetimi,
     # yeni Android lint sürümleriyle çöküyor. Bu denetim uygulamanın çalışmasını etkilemez.
@@ -156,6 +181,7 @@ if __name__ == "__main__":
     patch_app_name()
     patch_web_cookie_banner()
     patch_android()
+    patch_android_auth()
     patch_android_lint()
     patch_ios()
     sys.exit(0)

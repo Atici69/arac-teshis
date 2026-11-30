@@ -290,6 +290,9 @@ class Garage extends ChangeNotifier {
   String workshopName = '';
   bool loaded = false;
 
+  /// Her kayıttan sonra çağrılır (üyelikte sunucuya yedeklemek için).
+  void Function()? onSaved;
+
   Vehicle? get active => vehicles.where((v) => v.id == activeId).firstOrNull ?? vehicles.firstOrNull;
 
   List<HistoryEntry> historyOf(String? vehicleId) =>
@@ -334,9 +337,13 @@ class Garage extends ChangeNotifier {
         history.sort((a, b) => b.at.compareTo(a.at));
         history.removeRange(300, history.length);
       }
-      await p.setString(
-        _key,
-        jsonEncode({
+      await p.setString(_key, jsonEncode(exportData()));
+      onSaved?.call();
+    } catch (_) {}
+  }
+
+  /// Yedekleme için tüm veriler.
+  Map<String, dynamic> exportData() => {
           'vehicles': [for (final v in vehicles) v.toJson()],
           'history': [for (final h in history) h.toJson()],
           'maint': {for (final e in maint.entries) e.key: [for (final m in e.value) m.toJson()]},
@@ -345,9 +352,33 @@ class Garage extends ChangeNotifier {
           'activeId': activeId,
           'mode': mode.name,
           'workshopName': workshopName,
-        }),
-      );
-    } catch (_) {}
+        };
+
+  bool get isEmpty => vehicles.isEmpty && history.isEmpty;
+
+  /// Sunucudaki yedeği telefona yükler (mevcut verinin yerine geçer).
+  Future<void> importData(Map<String, dynamic> j) async {
+    vehicles
+      ..clear()
+      ..addAll([for (final v in (j['vehicles'] as List? ?? const [])) Vehicle.fromJson(v as Map<String, dynamic>)]);
+    history
+      ..clear()
+      ..addAll([for (final h in (j['history'] as List? ?? const [])) HistoryEntry.fromJson(h as Map<String, dynamic>)]);
+    maint.clear();
+    (j['maint'] as Map? ?? const {}).forEach((k, v) {
+      maint[k as String] = [for (final m in (v as List)) MaintItem.fromJson(m as Map<String, dynamic>)];
+    });
+    docs.clear();
+    (j['docs'] as Map? ?? const {}).forEach((k, v) {
+      docs[k as String] = [for (final d in (v as List)) DocItem.fromJson(d as Map<String, dynamic>)];
+    });
+    quotes
+      ..clear()
+      ..addAll([for (final q in (j['quotes'] as List? ?? const [])) QuoteRequest.fromJson(q as Map<String, dynamic>)]);
+    activeId = j['activeId'] as String?;
+    mode = AppMode.values.firstWhere((m) => m.name == j['mode'], orElse: () => AppMode.surucu);
+    workshopName = j['workshopName'] as String? ?? '';
+    await _save();
   }
 
   // ------------------------------------------------------------ araçlar

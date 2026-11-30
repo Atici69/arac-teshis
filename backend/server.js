@@ -13,6 +13,7 @@ import http from 'node:http';
 
 import { handleAdmin, serveStatic } from './admin.js';
 import { makeStore, openDb } from './db.js';
+import { AuthError, initAccounts } from './accounts.js';
 import { FeatureError, handleReportPage, initFeatures } from './features.js';
 import { handleLegal, missingCompanyFields } from './legal.js';
 
@@ -35,6 +36,7 @@ const PLACES_DETAILS_USD = Number(process.env.PLACES_DETAILS_USD || 0.02); // Pl
 
 export const store = makeStore(openDb(process.env.DB_PATH));
 export const features = initFeatures(store.db);
+export const accounts = initAccounts(store.db);
 
 // ------------------------------------------------------------------ yardımcılar
 
@@ -86,8 +88,8 @@ function send(res, status, data) {
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Cache-Control': 'no-store',
     'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
-    'Access-Control-Allow-Headers': 'Content-Type',
-    'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
   });
   res.end(JSON.stringify(data));
 }
@@ -607,6 +609,8 @@ export const server = http.createServer(async (req, res) => {
     if (handleLegal(req, res, path)) return;
     if (handleReportPage(req, res, path, features)) return;
     if (req.method === 'GET' && path === '/style.css') return serveStatic(res, 'style.css');
+    // Üyelik: kayıt, giriş, Google ile giriş, hesap ve yedek
+    if (await accounts.handle(req, res, path, { send, readJson, rateLimit })) return;
     const handler = routes[path];
     if (!handler || req.method !== 'POST') throw new HttpError(404, 'Bulunamadı.');
     const light = path === '/api/events' || path === '/api/feedback' || path === '/api/fix-stats';
@@ -614,7 +618,7 @@ export const server = http.createServer(async (req, res) => {
     const body = await readJson(req);
     send(res, 200, await handler(body));
   } catch (e) {
-    const status = e instanceof HttpError || e instanceof FeatureError ? e.status : 500;
+    const status = e instanceof HttpError || e instanceof FeatureError || e instanceof AuthError ? e.status : 500;
     if (status === 500) console.error(e);
     send(res, status, { error: status === 500 ? 'Beklenmeyen bir hata oluştu.' : e.message });
   }

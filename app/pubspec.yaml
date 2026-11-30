@@ -24,6 +24,8 @@ dependencies:
   http: ^1.2.2
   # Anonim cihaz kimliğini saklamak için (yönetim paneli istatistikleri)
   shared_preferences: ^2.3.2
+  # Google ile giriş: tarayıcıda giriş yapıp gostergem:// adresiyle uygulamaya dönme
+  flutter_web_auth_2: ^4.1.0
   # Manrope yazı tipi (ince, zarif başlıklar ve metinler)
   google_fonts: ^6.2.1
 

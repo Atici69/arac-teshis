@@ -84,6 +84,31 @@ Tarayıcıda:
    `MOCK` değişkenini **sil** → **Restart**.
 3. Yakın servisler için `GOOGLE_MAPS_API_KEY` (YAYINA-ALMA.md › 2. adım).
 
+## 7. Üyelik ve Google ile giriş
+
+E-posta ile üyelik ek ayar gerektirmez. **Google ile giriş** için:
+
+1. https://console.cloud.google.com → yeni proje (örn. "Göstergem").
+2. **APIs & Services › OAuth consent screen**: uygulama adı *Göstergem*, destek e-postası, logo;
+   kapsamlar: `email`, `profile`, `openid`. Yayın durumunu **In production** yap.
+3. **APIs & Services › Credentials › Create credentials › OAuth client ID**
+   - Application type: **Web application**
+   - Authorized redirect URIs: `https://api.gostergem.com.tr/auth/google/callback`
+4. Çıkan **Client ID** ve **Client secret**'ı cPanel › Setup Node.js App › Environment variables'a ekle:
+
+| Ad | Değer |
+|---|---|
+| `GOOGLE_CLIENT_ID` | …apps.googleusercontent.com |
+| `GOOGLE_CLIENT_SECRET` | GOCSPX-… |
+| `PUBLIC_URL` | `https://api.gostergem.com.tr` |
+| `WEB_APP_URL` | web sitesinin adresi (şimdilik `https://atici69.github.io/arac-teshis/`) |
+| `AUTH_SECRET` | 40+ karakter rastgele |
+
+5. **Restart**. Uygulamada Profil › Üye ol / Giriş yap › *Google ile devam et* ile dene.
+
+> Android ve iPhone için ayrıca SHA-1 parmak izi ya da iOS istemcisi gerekmez; giriş tarayıcıda yapılıp
+> `gostergem://auth` adresiyle uygulamaya dönülür.
+
 ## Güncelleme
 
 Yeni sürümde: `gostergem-api` klasöründeki dosyaların üzerine yeni zip'i aç

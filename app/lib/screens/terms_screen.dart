@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../main.dart';
+import '../services/auth.dart';
 import '../services/consent.dart';
+import 'auth_screen.dart';
 import '../services/telemetry.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -43,10 +45,12 @@ class _TermsScreenState extends State<TermsScreen> {
     await Consent.instance.acceptTerms();
     if (_ai) await Consent.instance.setAiConsent(true);
     Telemetry.instance.track('terms_accept');
+    await Auth.instance.ensureLoaded();
+    final askLogin = !Auth.instance.loggedIn && !await Auth.instance.prompted();
     if (!mounted) return;
     Navigator.of(context).pushReplacement(PageRouteBuilder(
       transitionDuration: const Duration(milliseconds: 450),
-      pageBuilder: (_, __, ___) => const RootShell(),
+      pageBuilder: (_, __, ___) => askLogin ? const AuthScreen(onboarding: true) : const RootShell(),
       transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
     ));
   }

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
+import '../services/auth.dart';
 import '../services/garage.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'auth_screen.dart';
 import 'lamps_screen.dart';
 import 'legal_screen.dart';
 
@@ -33,6 +35,8 @@ class ProfileScreen extends StatelessWidget {
         final info = _modeText[g.mode]!;
         return ListView(padding: const EdgeInsets.fromLTRB(20, 18, 20, 32), children: [
           const Text('Profil', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w300)),
+          const SizedBox(height: 14),
+          const _AccountCard(),
           const SizedBox(height: 14),
           Panel(
             padding: const EdgeInsets.all(16),
@@ -96,8 +100,15 @@ class ProfileScreen extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 14),
-          const Text('Verilerin (araçlar, karne, bakım) sadece bu telefonda saklanır.',
-              style: TextStyle(fontSize: 12, color: AppColors.muted)),
+          ListenableBuilder(
+            listenable: Auth.instance,
+            builder: (context, _) => Text(
+              Auth.instance.loggedIn
+                  ? 'Araçların, karnen, bakım ve belgelerin hesabına yedeklenir.'
+                  : 'Verilerin (araçlar, karne, bakım) şu an sadece bu telefonda. Üye olursan yedeklenir.',
+              style: const TextStyle(fontSize: 12, color: AppColors.muted),
+            ),
+          ),
         ]);
       },
     );
@@ -172,4 +183,126 @@ class _Row extends StatelessWidget {
         trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
         onTap: onTap,
       );
+}
+
+/// Üyelik kartı: giriş yapılmadıysa "Üye ol / giriş yap", yapıldıysa hesap, yedek, çıkış ve hesap silme.
+class _AccountCard extends StatelessWidget {
+  const _AccountCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final a = Auth.instance;
+    return ListenableBuilder(
+      listenable: a,
+      builder: (context, _) {
+        final u = a.user;
+        if (u == null) {
+          return Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(color: AppColors.navy, borderRadius: BorderRadius.circular(22), boxShadow: softShadow(AppColors.navy, 0.45)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Üye ol, kayıtların kaybolmasın',
+                  style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w500)),
+              const SizedBox(height: 4),
+              const Text('Araçların, karnen ve belgelerin yedeklenir; başka telefonda giriş yapınca geri gelir.',
+                  style: TextStyle(color: Color(0xFFC9D2DE), fontSize: 12, height: 1.4, fontWeight: FontWeight.w300)),
+              const SizedBox(height: 14),
+              FilledButton(
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AuthScreen())),
+                child: const Text('Üye ol / Giriş yap'),
+              ),
+            ]),
+          );
+        }
+        return Panel(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: AppColors.navy,
+                child: Text(u.display.characters.first.toUpperCase(),
+                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w500)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(u.display, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                  if (u.email.isNotEmpty) Text(u.email, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                  Text(u.google ? 'Google hesabıyla' : 'E-posta ile', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                ]),
+              ),
+            ]),
+            const SizedBox(height: 12),
+            Row(children: [
+              Icon(a.syncing ? Icons.sync_rounded : Icons.cloud_done_outlined, size: 18, color: AppColors.ok),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  a.syncing
+                      ? 'Yedekleniyor…'
+                      : a.syncedAt == null
+                          ? 'Henüz yedeklenmedi'
+                          : 'Son yedek: ${trDate(a.syncedAt!)} ${a.syncedAt!.hour.toString().padLeft(2, '0')}:${a.syncedAt!.minute.toString().padLeft(2, '0')}',
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                ),
+              ),
+              TextButton(onPressed: a.syncing ? null : a.uploadNow, child: const Text('Şimdi yedekle')),
+            ]),
+            const Divider(height: 18, color: AppColors.border),
+            Wrap(spacing: 4, children: [
+              TextButton(onPressed: () => _restore(context), child: const Text('Yedeği geri yükle')),
+              TextButton(onPressed: () => a.logout(), child: const Text('Çıkış yap')),
+              TextButton(
+                onPressed: () => _delete(context),
+                child: const Text('Hesabı sil', style: TextStyle(color: AppColors.danger)),
+              ),
+            ]),
+          ]),
+        );
+      },
+    );
+  }
+
+  static Future<void> _restore(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Yedek geri yüklensin mi?'),
+        content: const Text('Hesabındaki yedek bu telefondaki araç ve kayıtların yerine geçer.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Vazgeç')),
+          TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Geri yükle')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      final done = await Auth.instance.restore();
+      if (context.mounted) showSnack(context, done ? 'Yedek geri yüklendi.' : 'Hesabında yedek bulunamadı.');
+    } catch (e) {
+      if (context.mounted) showSnack(context, e.toString());
+    }
+  }
+
+  static Future<void> _delete(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Hesabın silinsin mi?'),
+        content: const Text('Hesabın ve sunucudaki yedeğin kalıcı olarak silinir. Bu telefondaki kayıtlar kalır. Bu işlem geri alınamaz.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Vazgeç')),
+          TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Hesabı sil', style: TextStyle(color: AppColors.danger))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await Auth.instance.deleteAccount();
+      if (context.mounted) showSnack(context, 'Hesabın silindi.');
+    } catch (e) {
+      if (context.mounted) showSnack(context, e.toString());
+    }
+  }
 }

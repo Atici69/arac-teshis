@@ -9,6 +9,7 @@ import 'screens/profile_screen.dart';
 import 'screens/services_hub.dart';
 import 'screens/shop_screen.dart';
 import 'screens/splash_screen.dart';
+import 'services/auth.dart';
 import 'services/garage.dart';
 import 'services/telemetry.dart';
 import 'theme.dart';
@@ -17,6 +18,7 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   Telemetry.instance.track('app_open');
   Garage.instance.load(); // araçlar, karne, bakım ve belgeler (telefonda)
+  Auth.instance.ensureLoaded(); // üyelik (isteğe bağlı) ve yedekleme
   runApp(const AracTeshisApp());
 }
 
