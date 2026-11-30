@@ -52,6 +52,8 @@ jobs:
   android-web:
     name: Android APK + Web
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: app
@@ -90,6 +92,22 @@ jobs:
         with:
           name: Gostergem-android-apk
           path: app/build/app/outputs/flutter-apk/Gostergem.apk
+      # Web sitesindeki "Hemen indir · Android" butonu bu dosyayı açar:
+      # https://github.com/Atici69/arac-teshis/releases/latest/download/Gostergem.apk
+      - name: Son sürüm sayfasına APK'yı yükle
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=son-surum
+          NOTES="Otomatik derleme ${GITHUB_SHA::7} · $(date -u +%Y-%m-%d)"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" build/app/outputs/flutter-apk/Gostergem.apk --clobber
+            gh release edit "$TAG" --notes "$NOTES"
+          else
+            gh release create "$TAG" build/app/outputs/flutter-apk/Gostergem.apk \
+              --title "Göstergem — son sürüm (Android)" --notes "$NOTES" --target "$GITHUB_SHA" --latest
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: Gostergem-web

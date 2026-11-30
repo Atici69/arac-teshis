@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../obd/models.dart';
 import '../obd/obd_service.dart';
 import '../theme.dart';
+import '../widgets/app_download.dart';
 import '../widgets/common.dart';
 import 'connect_sheet.dart';
 
@@ -62,8 +63,12 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(28),
-          child: Text('Canlı veri için mobil uygulamayı ve adaptörü kullanın.',
-              textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('Canlı veri için telefon uygulaması ve adaptör gerekir. Adaptör bağlantısı tarayıcıda çalışmaz.',
+                textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
+            SizedBox(height: 16),
+            AppDownloadButtons(),
+          ]),
         ),
       );
     }

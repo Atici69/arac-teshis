@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../config.dart';
@@ -6,6 +7,7 @@ import '../obd/models.dart';
 import '../obd/obd_service.dart';
 import '../services/garage.dart';
 import '../theme.dart';
+import '../widgets/app_download.dart';
 import '../widgets/common.dart';
 import 'checks_screen.dart';
 import 'garage_screen.dart';
@@ -51,6 +53,10 @@ class HomeScreen extends StatelessWidget {
                 ),
             ]),
             const SizedBox(height: 16),
+            if (kIsWeb) ...[
+              const AppDownloadBanner(),
+              const SizedBox(height: 12),
+            ],
             _VehicleCard(g: g, v: v, obd: obd),
             if (alerts.isNotEmpty) ...[
               const SizedBox(height: 10),

@@ -19,6 +19,11 @@ class AppConfig {
   static const publicSiteUrl = String.fromEnvironment('PUBLIC_SITE_URL', defaultValue: 'https://atici69.github.io/arac-teshis');
   static String get publicBaseUrl => demoMode ? publicSiteUrl : apiBaseUrl;
 
+  /// Telefon uygulaması indirme linkleri (web sürümünde gösterilir). iOS boşsa "Yakında" görünür.
+  static const androidUrl = String.fromEnvironment('ANDROID_URL',
+      defaultValue: 'https://github.com/Atici69/arac-teshis/releases/latest/download/Gostergem.apk');
+  static const iosUrl = String.fromEnvironment('IOS_URL');
+
   /// Adaptör satış sayfası (kendi mağazan, Trendyol mağazan vb.)
   static const shopUrl = String.fromEnvironment(
     'SHOP_URL',

@@ -6,6 +6,7 @@ import '../obd/obd_service.dart';
 import '../services/telemetry.dart';
 import '../services/garage.dart';
 import '../theme.dart';
+import '../widgets/app_download.dart';
 import '../widgets/common.dart';
 import 'connect_sheet.dart';
 import 'fault_detail_screen.dart';
@@ -96,11 +97,15 @@ class _ScanScreenState extends State<ScanScreen> {
       return _CenteredMessage(
         icon: Icons.phone_iphone,
         title: 'Adaptörle tarama mobil uygulamada',
-        text: 'Web sürümünde lamba fotoğrafı, arıza kodu veya belirti ile teşhis yapabilirsiniz.',
-        action: FilledButton(
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NoAdapterScreen())),
-          child: const Text('Adaptörsüz teşhis'),
-        ),
+        text: 'Adaptör bağlantısı tarayıcıda çalışmaz. Telefon uygulamasını indir ya da web sürümünde lamba fotoğrafı, arıza kodu veya belirti ile teşhis yap.',
+        action: Column(mainAxisSize: MainAxisSize.min, children: [
+          const AppDownloadButtons(),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NoAdapterScreen())),
+            child: const Text('Adaptörsüz teşhis'),
+          ),
+        ]),
       );
     }
     return ListenableBuilder(
