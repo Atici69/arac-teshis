@@ -1,6 +1,7 @@
 // Araç raporu linkleri (/rapor/:id), doğrulanmış çözümler ve servis teklif istekleri.
 // Hepsi aynı SQLite veritabanını kullanır; tablolar burada oluşturulur.
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 
 import { securityHeaders } from './legal.js';
 
@@ -179,49 +180,108 @@ const fmtDate = (iso) => {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul' });
 };
 
-export function renderReport(r) {
+const LOGO = (c = '#0f1b2d') => `<svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12" fill="none" stroke="${c}" stroke-width="1.6"/><path d="M14 14 L20 8" stroke="#f5a623" stroke-width="2.2" stroke-linecap="round"/><circle cx="14" cy="14" r="2" fill="${c}"/></svg>`;
+
+/** Müşteriye / alıcıya gösterilen rapor sayfası. [demo] true ise üstte "örnek" bandı çıkar. */
+export function renderReport(r, { demo = false } = {}) {
   const v = r.vehicle || {};
-  const title = [v.name || 'Araç', v.year].filter(Boolean).join(' ');
-  const plate = v.plate ? `${esc(v.plate.slice(0, 2))} *** ${esc(v.plate.slice(-2))}` : '';
-  const kmWarn = v.km && v.ecuKm && Math.abs(v.km - v.ecuKm) > 1000;
-  // CSP satır içi stile izin vermez; renkler sınıfla verilir.
-  const rows = (r.entries || []).map((e) => `
-    <li><span class="dot lv-${['urgent', 'watch', 'info'].includes(e.level) ? e.level : 'ok'}"></span>
+  const title = v.name || 'Araç';
+  const plate = v.plate ? `${esc(v.plate.slice(0, 2))} *** ${esc(v.plate.slice(-2))}` : '-';
+  const kmKnown = v.km && v.ecuKm;
+  const kmWarn = kmKnown && Math.abs(v.km - v.ecuKm) > 1000;
+  const entries = r.entries || [];
+  const level = (e) => (['urgent', 'watch', 'info'].includes(e.level) ? e.level : 'ok');
+  const urgent = entries.filter((e) => level(e) === 'urgent').length;
+  const watch = entries.filter((e) => level(e) === 'watch').length + (kmWarn ? 1 : 0);
+  const okCount = entries.length - urgent - entries.filter((e) => level(e) === 'watch').length;
+  const status = urgent
+    ? ['urgent', '!', `Acil ilgilenilmesi gereken ${urgent} konu var`, 'Aşağıda kırmızı işaretli kayıtlar güvenliği veya motoru etkileyebilir.']
+    : watch
+      ? ['watch', '!', `Takip edilmesi gereken ${watch} konu var`, 'Acil değil ama yakın zamanda kontrol ettirilmesi önerilir.']
+      : ['ok', '✓', 'Önemli bir sorun görünmüyor', 'Yapılan kontrollerde acil veya takip gerektiren bir kayıt yok.'];
+  const rows = entries.map((e) => `
+    <div class="row"><span class="dot lv-${level(e)}"></span>
       <div><strong>${esc(e.title)}</strong><small>${esc(fmtDate(e.at))}${e.km ? ' · ' + esc(fmtKm(e.km)) : ''}</small>
-      ${e.detail ? `<p>${esc(e.detail).replace(/\n/g, '<br>')}</p>` : ''}</div></li>`).join('');
+      ${e.detail ? `<p>${esc(e.detail).replace(/\n/g, '<br>')}</p>` : ''}</div></div>`).join('');
+  const reportDate = fmtDate(new Date(r.createdAt || Date.now()).toISOString());
   return `<!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)} · Göstergem araç raporu</title>
+<title>${esc(title)} · ${r.by ? esc(r.by) : 'Göstergem'} araç raporu</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="/yasal.css">
-</head><body>
-<header class="top"><a class="brand" href="/yasal"><span>Göstergem</span></a></header>
-<div class="layout"><main class="doc">
-<p class="lead">Araç sağlık raporu${r.by ? ` · ${esc(r.by)}` : ''}</p>
-<h1>${esc(title)}</h1>
-<dl class="kunye">
-<dt>Yakıt</dt><dd>${esc(v.fuel || '-')}</dd>
-${plate ? `<dt>Plaka</dt><dd>${plate}</dd>` : ''}
-<dt>Gösterge km</dt><dd>${esc(fmtKm(v.km) || '-')}</dd>
-<dt>Motor beyni km</dt><dd>${esc(fmtKm(v.ecuKm) || 'okunamadı')}${kmWarn ? ' <mark class="todo">göstergeyle tutmuyor</mark>' : ''}</dd>
-<dt>Rapor tarihi</dt><dd>${esc(fmtDate(new Date(r.createdAt).toISOString()))}</dd>
-</dl>
-<h2>Kayıtlar</h2>
-<ul class="report">${rows || '<li>Kayıt yok.</li>'}</ul>
-<p class="note">Bu rapor araç sahibinin telefonundaki Göstergem kayıtlarından oluşturuldu. Kayıtlar araç sahibi tarafından seçilebilir;
-ekspertiz raporu yerine geçmez. Satın almadan önce bağımsız bir ekspertiz yaptırmanız önerilir.</p>
-</main></div>
-</body></html>`;
+<link rel="stylesheet" href="/rapor.css">
+</head><body><div class="wrap">
+${demo ? '<div class="demo">ÖRNEK RAPOR · Bilgiler temsilidir</div>' : ''}
+<div class="top">
+  <div class="by">${LOGO()}<div><div class="name">${r.by ? esc(r.by) : 'Göstergem'}</div><div class="sub">Araç sağlık raporu · ${esc(reportDate)}</div></div></div>
+</div>
+<section class="hero">
+  <div class="k">Araç</div>
+  <h1>${esc(title)}</h1>
+  <div class="meta">${[v.year, v.fuel].filter(Boolean).map(esc).join(' · ')}</div>
+  <div class="grid">
+    <div class="cell"><div class="l">Plaka</div><div class="v">${plate}</div></div>
+    <div class="cell"><div class="l">Kilometre</div><div class="v">${esc(fmtKm(v.km) || '-')}</div></div>
+    <div class="cell"><div class="l">Rapor tarihi</div><div class="v">${esc(reportDate)}</div></div>
+  </div>
+</section>
+<div class="status ${status[0]}"><span class="ic">${status[1]}</span><div><div class="t">${status[2]}</div><div class="d">${status[3]}</div></div></div>
+<div class="counts">
+  <div class="count urgent"><div class="n">${urgent}</div><div class="l">Acil</div></div>
+  <div class="count watch"><div class="n">${watch}</div><div class="l">Takip</div></div>
+  <div class="count ok"><div class="n">${Math.max(0, okCount)}</div><div class="l">Sorunsuz / bilgi</div></div>
+</div>
+<section class="card">
+  <h2>Kilometre kontrolü</h2>
+  <div class="kv"><span>Gösterge</span><span>${esc(fmtKm(v.km) || '-')}</span></div>
+  <div class="kv"><span>Motor beyni kaydı</span><span>${esc(fmtKm(v.ecuKm) || 'okunamadı')}</span></div>
+  <div class="kv"><span>Sonuç</span><span>${kmKnown ? (kmWarn ? '<span class="pill bad">Tutmuyor</span>' : '<span class="pill good">Tutarlı</span>') : 'Karşılaştırılamadı'}</span></div>
+</section>
+<section class="card">
+  <h2>Kontrol ve onarım kayıtları</h2>
+  ${rows || '<div class="row">Kayıt yok.</div>'}
+</section>
+<div class="foot">
+  ${r.by
+    ? `Bu rapor ${esc(r.by)} tarafından Göstergem ile yapılan kontrollerden oluşturulmuştur. Arıza kodları ve ölçümler aracın beyninden okunmuştur; sonuçlar ön bilgilendirme amaçlıdır, kesin teşhis ve fiyat servis tarafından verilir.`
+    : 'Bu rapor araç sahibinin telefonundaki Göstergem kayıtlarından oluşturulmuştur. Kayıtlar araç sahibi tarafından seçilebilir; ekspertiz raporu yerine geçmez. Satın almadan önce bağımsız bir ekspertiz yaptırmanız önerilir.'}
+  <div class="made">${LOGO('#5b6779')}<span>Göstergem ile oluşturuldu</span></div>
+</div>
+</div></body></html>`;
 }
+
+/** /rapor/ornek adresinde gösterilen örnek (usta modunda müşteriye giden rapor). */
+export const SAMPLE_REPORT = {
+  createdAt: Date.UTC(2026, 10, 30, 9, 0),
+  by: 'Usta Oto Elektrik',
+  vehicle: { name: 'Fiat Egea 1.3 Multijet', year: 2019, fuel: 'Dizel', km: 85400, ecuKm: 85412, plate: '34ABC123' },
+  entries: [
+    { at: '2026-11-30T09:20:00Z', km: 85400, level: 'urgent', title: 'P0401 · EGR akışı yetersiz',
+      detail: 'EGR valfi kurum nedeniyle yeterli açılmıyor. Çekişte düşme ve siyah duman yapabilir; uzun süre böyle kullanmak DPF\'yi tıkar.' },
+    { at: '2026-11-30T09:20:00Z', km: 85400, level: 'watch', title: 'P2002 · DPF verimi eşik altında',
+      detail: 'Partikül filtresi doluluğu yüksek. Rejenerasyon (yanma) yapıldı; 300 km sonra tekrar kontrol önerilir.' },
+    { at: '2026-11-30T09:35:00Z', km: 85400, level: 'ok', title: 'Akü testi · 12,5 V dinlenme, 14,1 V şarj',
+      detail: 'Akü iyi durumda. Şarj sistemi normal çalışıyor.' },
+    { at: '2026-11-30T09:40:00Z', km: 85400, level: 'ok', title: 'Muayene ön kontrolü · 1 uyarı',
+      detail: 'Arıza lambası EGR arızası giderilince sönecek. Emisyon hazırlık testlerinden 1 tanesi tamamlanmamış (kod silindiği için normal).' },
+    { at: '2026-11-30T10:30:00Z', km: 85412, level: 'info', title: 'Onarım · EGR valfi temizlendi, DPF rejenerasyonu yapıldı',
+      detail: 'Arıza kodları silindi. Test sürüşünde motor sıcaklığı 92 °C, şarj voltajı normal.' },
+  ],
+};
 
 /** /rapor/:id sayfasını sunar. İşlediyse true döner. */
 export function handleReportPage(req, res, urlPath, features) {
-  const m = /^\/rapor\/([A-Za-z0-9_-]{6,30})\/?$/.exec(urlPath);
+  if (urlPath === '/rapor.css' && (req.method === 'GET' || req.method === 'HEAD')) {
+    res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'public, max-age=300', ...securityHeaders(req) });
+    res.end(req.method === 'HEAD' ? undefined : fs.readFileSync(new URL('./web/rapor.css', import.meta.url), 'utf8'));
+    return true;
+  }
+  const m = /^\/rapor\/([A-Za-z0-9_-]{5,30})\/?$/.exec(urlPath);
   if (!m || (req.method !== 'GET' && req.method !== 'HEAD')) return false;
-  const r = features.getReport(m[1]);
+  const sample = m[1] === 'ornek';
+  const r = sample ? SAMPLE_REPORT : features.getReport(m[1]);
   const html = r
-    ? renderReport(r)
-    : '<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Rapor bulunamadı</title><link rel="stylesheet" href="/yasal.css"></head><body><div class="layout"><main class="doc"><h1>Rapor bulunamadı</h1><p>Linkin süresi dolmuş ya da hatalı olabilir.</p></main></div></body></html>';
+    ? renderReport(r, { demo: sample })
+    : '<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rapor bulunamadı</title><link rel="stylesheet" href="/rapor.css"></head><body><div class="wrap"><h1>Rapor bulunamadı</h1><p>Linkin süresi dolmuş ya da hatalı olabilir.</p></div></body></html>';
   res.writeHead(r ? 200 : 404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', ...securityHeaders(req) });
   res.end(req.method === 'HEAD' ? undefined : html);
   return true;

@@ -30,7 +30,7 @@ test('rapor oluşturulur ve sayfası açılır, HTML kaçışlanır', async () =
   assert.equal(page.status, 200);
   const html = await page.text();
   assert.match(html, /Fiat &lt;Egea&gt;/);
-  assert.match(html, /göstergeyle tutmuyor/);
+  assert.match(html, /Tutmuyor/);
   assert.doesNotMatch(html, /34ABC123/); // plaka maskelenir
   assert.equal((await fetch(base + '/rapor/yokboyle123')).status, 404);
 });
