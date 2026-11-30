@@ -326,7 +326,7 @@ async function loadFeedback() {
 
 // ---------------------------------------------------------------- talepler
 
-const QUOTE_KINDS = { quote: 'Teklif isteği', price: 'Fiyat kontrolü', ask: 'Ustaya sor' };
+const QUOTE_KINDS = { quote: 'Teklif isteği', price: 'Fiyat kontrolü', ask: 'Ustaya sor', order: 'Adaptör siparişi' };
 const QUOTE_STATUS = { new: 'Yeni', sent: 'Servise iletildi', done: 'Tamamlandı', cancelled: 'İptal' };
 
 async function loadQuotes() {

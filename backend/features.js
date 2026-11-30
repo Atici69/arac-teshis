@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS quotes (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   status TEXT NOT NULL DEFAULT 'new',   -- new | sent | done | cancelled
-  kind TEXT NOT NULL DEFAULT 'quote',   -- quote (teklif) | price (fiyat kontrolü) | ask (ustaya sor)
+  kind TEXT NOT NULL DEFAULT 'quote',   -- quote (teklif) | price (fiyat kontrolü) | ask (ustaya sor) | order (adaptör siparişi)
   name TEXT,
   phone TEXT NOT NULL,
   city TEXT,
@@ -130,7 +130,7 @@ export function initFeatures(db) {
 
     // ---------------------------------------------------------------- teklif istekleri
     addQuote(body) {
-      const kind = ['quote', 'price', 'ask'].includes(body?.kind) ? body.kind : 'quote';
+      const kind = ['quote', 'price', 'ask', 'order'].includes(body?.kind) ? body.kind : 'quote';
       const phone = String(body?.phone || '').replace(/[^\d+ ]/g, '').trim();
       if (phone.replace(/\D/g, '').length < 10) throw new FeatureError(400, 'Geçerli bir telefon numarası yazın.');
       const subject = clip(body?.subject, 200).trim();

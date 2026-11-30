@@ -2,11 +2,54 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
+import '../services/garage.dart' show trNum;
 import '../services/telemetry.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'services_hub.dart' show showQuoteSheet;
 
-/// Adaptör satış sayfası. Ürün adı ve fiyat backend/mağaza hazır olunca doldurulacak.
+/// Mağazadaki bir adaptör. Fiyatlar örnektir (Kasım 2026 Türkiye piyasası); satış başlayınca güncellenir.
+class Adapter {
+  final String name;
+  final String connection; // Bluetooth LE | Wi-Fi | Bluetooth | USB kablo
+  final String phones; // hangi telefonlarla çalışır
+  final int priceTry;
+  final String? badge;
+  final IconData icon;
+  final List<String> features;
+  const Adapter(this.name, this.connection, this.phones, this.priceTry, this.icon, this.features, [this.badge]);
+}
+
+const adapters = <Adapter>[
+  Adapter('Vgate iCar Pro BLE 4.0', 'Bluetooth LE', 'iPhone ve Android', 1990, Icons.bluetooth, [
+    'Göstergem ile en sorunsuz çalışan model',
+    'iPhone ve Android, otomatik eşleşme',
+    'Araç kapalıyken uyku modu, aküyü bitirmez',
+    'Arıza kodu, canlı veri, akü ve muayene kontrolü',
+  ], 'Önerilen'),
+  Adapter('ELM327 v1.5 Wi-Fi', 'Wi-Fi', 'iPhone ve Android', 1490, Icons.wifi, [
+    'iPhone ile de çalışır',
+    'Telefon adaptörün Wi-Fi ağına bağlanır',
+    'Bağlıyken internet olmayabilir',
+  ]),
+  Adapter('ELM327 v1.5 Mini Bluetooth', 'Bluetooth', 'Sadece Android', 1390, Icons.bluetooth_audio, [
+    'En ekonomik seçenek',
+    'Android telefonlarda çalışır, iPhone desteklemez',
+    'Arıza kodu ve temel canlı veri',
+  ], 'Ekonomik'),
+  Adapter('ELM327 USB kablo', 'USB kablo', 'Android (OTG) ve Windows', 2990, Icons.usb, [
+    'Kablolu, kesintisiz bağlantı',
+    'Android telefonda OTG çevirici ile',
+    'Servis ve ustalar için uygun',
+  ]),
+  Adapter('vLinker MC+ Bluetooth', 'Bluetooth + BLE', 'iPhone, Android, Windows', 5990, Icons.settings_input_component_outlined, [
+    'Profesyonel seviye, hızlı ve kararlı',
+    'Ford ve GM\'nin özel ağlarını da okur',
+    'Usta ve filo kullanımı için',
+  ], 'Profesyonel'),
+];
+
+/// Adaptör mağazası: örnek ürünler, uyumluluk sorgusu ve sipariş.
 class ShopScreen extends StatefulWidget {
   const ShopScreen({super.key});
 
@@ -54,6 +97,65 @@ class _ShopScreenState extends State<ShopScreen> {
     }
   }
 
+  /// Sipariş: WhatsApp numarası varsa WhatsApp'tan, mağaza linki varsa oradan; yoksa sipariş talebi bırakılır.
+  Future<void> _order(Adapter a) async {
+    Telemetry.instance.track('shop_open');
+    if (AppConfig.whatsappOrderNumber.isNotEmpty) {
+      return _open(Uri.parse(
+        'https://wa.me/${AppConfig.whatsappOrderNumber}?text=${Uri.encodeComponent('Merhaba, ${a.name} sipariş etmek istiyorum.')}',
+      ));
+    }
+    if (!AppConfig.shopUrl.contains('ornek-magaza')) return _open(Uri.parse(AppConfig.shopUrl));
+    await showQuoteSheet(
+      context,
+      kind: 'order',
+      subject: 'Sipariş: ${a.name} (${tl(a.priceTry)})',
+      detail: 'Adaptör siparişi',
+    );
+  }
+
+  static String tl(int n) => '₺${trNum(n)}';
+
+  void _details(Adapter a) => showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: AppColors.surface,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        builder: (sheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(a.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500)),
+              const SizedBox(height: 4),
+              Text('${a.connection} · ${a.phones}', style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+              const SizedBox(height: 14),
+              for (final f in a.features)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(children: [
+                    const Icon(Icons.check_rounded, size: 18, color: AppColors.ok),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(f, style: const TextStyle(fontSize: 14))),
+                  ]),
+                ),
+              const SizedBox(height: 8),
+              Row(children: [
+                Text(tl(a.priceTry), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w300)),
+                const SizedBox(width: 8),
+                const Text('KDV dahil · örnek fiyat', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              ]),
+              const SizedBox(height: 14),
+              FilledButton(
+                onPressed: () {
+                  Navigator.pop(sheet);
+                  _order(a);
+                },
+                child: const Text('Sipariş ver'),
+              ),
+            ]),
+          ),
+        ),
+      );
+
   @override
   void dispose() {
     _year.dispose();
@@ -63,37 +165,60 @@ class _ShopScreenState extends State<ShopScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Teşhis adaptörü')),
+      appBar: AppBar(title: const Text('Mağaza')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
-            Container(
-              height: 180,
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: const Center(child: Icon(Icons.settings_input_component, size: 72, color: AppColors.ok)),
-            ),
-            const SizedBox(height: 16),
-            // TODO: Ürün adı ve fiyat — mağaza hazır olunca backend'den çekilecek.
-            const Text('OBD-II Bluetooth LE Adaptör', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+            const Text('Telefonunu aracına bağlayan adaptörler. Hangisini seçeceğini bilmiyorsan "Önerilen"i al.',
+                style: TextStyle(fontSize: 13, height: 1.45, color: AppColors.muted)),
             const SizedBox(height: 14),
-            for (final t in const [
-              'iPhone ve Android ile çalışır (Bluetooth LE)',
-              '2001+ benzinli, 2004+ dizel araçlar',
-              'Uygulamayla otomatik eşleşir, kurulum 1 dakika',
-            ])
+            for (final a in adapters)
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(children: [
-                  const Icon(Icons.check, size: 18, color: AppColors.ok),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(t)),
-                ]),
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Panel(
+                  onTap: () => _details(a),
+                  padding: const EdgeInsets.all(14),
+                  child: Row(children: [
+                    Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        color: a.badge == 'Önerilen' ? AppColors.navy : const Color(0xFFEEF2F8),
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Icon(a.icon, size: 30, color: a.badge == 'Önerilen' ? AppColors.amber : AppColors.navy),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        if (a.badge != null)
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 4),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: a.badge == 'Önerilen' ? AppColors.accentBg : AppColors.bg,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(a.badge!,
+                                style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: a.badge == 'Önerilen' ? AppColors.warn : AppColors.muted)),
+                          ),
+                        Text(a.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                        const SizedBox(height: 2),
+                        Text('${a.connection} · ${a.phones}', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                        const SizedBox(height: 6),
+                        Text(tl(a.priceTry), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
+                      ]),
+                    ),
+                    const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+                  ]),
+                ),
               ),
+            const Text('Fiyatlar örnektir ve KDV dahildir; satış başladığında güncellenir.',
+                style: TextStyle(fontSize: 11, color: AppColors.muted)),
             const SizedBox(height: 12),
             Panel(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -133,17 +258,6 @@ class _ShopScreenState extends State<ShopScreen> {
                 ],
               ]),
             ),
-            const SizedBox(height: 20),
-            FilledButton(onPressed: () => _open(Uri.parse(AppConfig.shopUrl)), child: const Text('Satın al')),
-            if (AppConfig.whatsappOrderNumber.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              OutlinedButton(
-                onPressed: () => _open(Uri.parse(
-                  'https://wa.me/${AppConfig.whatsappOrderNumber}?text=${Uri.encodeComponent('Merhaba, OBD adaptör sipariş etmek istiyorum.')}',
-                )),
-                child: const Text('WhatsApp ile sipariş ver'),
-              ),
-            ],
           ],
         ),
       ),

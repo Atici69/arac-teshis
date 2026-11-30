@@ -236,6 +236,7 @@ Future<void> showQuoteSheet(BuildContext context, {required String kind, String 
   final subj = TextEditingController(text: subject);
   final det = TextEditingController(text: detail);
   final title = switch (kind) {
+    'order' => 'Sipariş talebi',
     'ask' => 'Ustaya sor',
     'price' => 'Fiyatı uzmana sor',
     _ => 'Servislerden teklif iste',
@@ -334,9 +335,11 @@ class _QuoteFormState extends State<_QuoteForm> {
             Text(widget.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
             const SizedBox(height: 4),
             Text(
-              widget.kind == 'ask'
-                  ? 'Sorunu yaz; onaylı ustalarımızdan biri seni arasın veya yazsın.'
-                  : 'Talebini anlaşmalı servislere iletiriz; teklifleri seninle paylaşırız.',
+              switch (widget.kind) {
+                'ask' => 'Sorunu yaz; onaylı ustalarımızdan biri seni arasın veya yazsın.',
+                'order' => 'Online ödeme yakında. Talebini bırak, ödeme ve kargo için seni arayalım.',
+                _ => 'Talebini anlaşmalı servislere iletiriz; teklifleri seninle paylaşırız.',
+              },
               style: const TextStyle(fontSize: 12, color: AppColors.muted),
             ),
             const SizedBox(height: 14),
@@ -363,7 +366,11 @@ class _QuoteFormState extends State<_QuoteForm> {
               value: _consent,
               activeColor: AppColors.navy,
               onChanged: (v) => setState(() => _consent = v ?? false),
-              title: const Text('Bilgilerimin talebim için servislerle paylaşılmasını kabul ediyorum.', style: TextStyle(fontSize: 12)),
+              title: Text(
+                  widget.kind == 'order'
+                      ? 'Bilgilerimin siparişim için işlenmesini kabul ediyorum.'
+                      : 'Bilgilerimin talebim için servislerle paylaşılmasını kabul ediyorum.',
+                  style: const TextStyle(fontSize: 12)),
               subtitle: GestureDetector(
                 onTap: () => launchUrl(Consent.legalUrl('kvkk'), mode: LaunchMode.externalApplication),
                 child: const Text('KVKK Aydınlatma Metni', style: TextStyle(fontSize: 12, decoration: TextDecoration.underline)),
