@@ -101,7 +101,7 @@ function readWeb(file) {
   return fs.readFileSync(path.join(WEB_DIR, file), 'utf8');
 }
 
-function renderPage(slug, env) {
+export function renderPage(slug, env) {
   const values = companyValues(env);
   const layout = readWeb('yasal/_sablon.html');
   const nav = LEGAL_PAGES.map(([s, t]) =>

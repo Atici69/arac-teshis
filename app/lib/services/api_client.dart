@@ -217,7 +217,8 @@ class ApiClient {
   Future<String> createReport(Map<String, dynamic> body) async {
     final j = await _post('/api/reports', body);
     final path = j['path'] as String? ?? '/rapor/${j['id']}';
-    return AppConfig.demoMode ? 'https://gostergem.com.tr$path' : _base.resolve(path).toString();
+    // Deneme modunda gerçek rapor oluşmaz; GitHub'daki örnek rapor gösterilir.
+    return AppConfig.demoMode ? '${AppConfig.publicSiteUrl}/rapor/ornek/' : _base.resolve(path).toString();
   }
 
   /// Parça + işçilik fiyat aralığı (TL). Kod veya onarım adıyla.

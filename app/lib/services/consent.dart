@@ -22,7 +22,7 @@ class Consent {
 
   /// Yasal sayfa adresi (backend sunar).
   static Uri legalUrl([String slug = '']) =>
-      Uri.parse('${AppConfig.apiBaseUrl}/yasal${slug.isEmpty ? '' : '/$slug'}');
+      Uri.parse('${AppConfig.publicBaseUrl}/yasal/${slug.isEmpty ? '' : '$slug/'}');
 
   Future<SharedPreferences?> _prefs() async {
     try {

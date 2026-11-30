@@ -152,7 +152,8 @@ class _ReportScreenState extends State<ReportScreen> {
                   SelectableText(_url!, style: const TextStyle(fontSize: 13)),
                   if (AppConfig.demoMode) ...[
                     const SizedBox(height: 6),
-                    const Text('Deneme modu: link sunucu kurulunca çalışacak.', style: TextStyle(fontSize: 12, color: AppColors.warn)),
+                    const Text('Deneme modu: link şimdilik örnek raporu açar. Sunucu kurulunca senin kayıtlarınla oluşur.',
+                        style: TextStyle(fontSize: 12, color: AppColors.warn)),
                   ],
                 ]),
               ),

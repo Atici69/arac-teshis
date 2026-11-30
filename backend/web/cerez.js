@@ -11,7 +11,8 @@
   var MAX_AGE = 365 * 24 * 3600 * 1000;
   var script = document.currentScript;
   var base = '';
-  try { base = new URL(script && script.src ? script.src : location.href).origin; } catch (e) { base = ''; }
+  // Betiğin bulunduğu klasör (GitHub Pages gibi alt yolda yayınlanınca da doğru çalışsın)
+  try { base = new URL(script && script.src ? script.src : location.href).href.replace(/\/cerez\.js(\?.*)?$/, '').replace(/\/$/, ''); } catch (e) { base = ''; }
 
   function read() {
     try {

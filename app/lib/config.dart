@@ -14,6 +14,11 @@ class AppConfig {
   static bool get demoMode =>
       const bool.fromEnvironment('DEMO', defaultValue: true) && apiBaseUrl.contains('localhost');
 
+  /// Yasal sayfaların ve rapor linklerinin açıldığı adres. Sunucu yokken (deneme modu)
+  /// GitHub Pages'teki site kullanılır.
+  static const publicSiteUrl = String.fromEnvironment('PUBLIC_SITE_URL', defaultValue: 'https://atici69.github.io/arac-teshis');
+  static String get publicBaseUrl => demoMode ? publicSiteUrl : apiBaseUrl;
+
   /// Adaptör satış sayfası (kendi mağazan, Trendyol mağazan vb.)
   static const shopUrl = String.fromEnvironment(
     'SHOP_URL',

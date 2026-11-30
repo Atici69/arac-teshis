@@ -97,7 +97,10 @@ jobs:
       # GitHub Pages için web sürümü (adres: https://atici69.github.io/arac-teshis/)
       - name: Web (GitHub Pages) derle
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        run: flutter build web --release $DEFINES --base-href /arac-teshis/ -o build/web-pages
+        run: |
+          flutter build web --release $DEFINES --base-href /arac-teshis/ -o build/web-pages
+          # Sunucu yayında değilken yasal sayfalar ve örnek rapor da bu sitede durur
+          node ../backend/tools/static-site.mjs build/web-pages /arac-teshis
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         with:
